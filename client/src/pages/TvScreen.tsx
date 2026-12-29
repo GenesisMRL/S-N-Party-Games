@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   GAMES,
+  DEADSHIFT_TEAM_NAME_LENGTH,
   LANGUAGES,
   LANGUAGE_LABELS,
   paranormalSetupError,
@@ -14,12 +15,15 @@ import { socket } from '../lib/socket';
 import { TriviaRoyaleTv } from '../games/TriviaRoyaleTv';
 import { ParanormalLobbySetup, ParanormalTv } from '../games/ParanormalTv';
 import { DoodleTv } from '../games/DoodleTv';
+import { DeadshiftTv } from '../games/DeadshiftTv';
 
 export function TvScreen() {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [network, setNetwork] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [teamName, setTeamName] = useState('');
+  const [setupError, setSetupError] = useState<string | null>(null);
 
   const createRoom = useCallback(() => {
     setError(null);
@@ -81,11 +85,22 @@ export function TvScreen() {
   const lang = room.language;
   const selectedGame = GAMES.find((game) => game.id === room.selectedGameId);
   const isParanormal = selectedGame?.id === 'paranormal-village';
+  const isDeadshift = selectedGame?.id === 'deadshift';
   const canStart =
     !!selectedGame &&
     room.players.length >= selectedGame.minPlayers &&
     room.players.length <= selectedGame.maxPlayers &&
-    (!isParanormal || paranormalSetupError(room.players.length, room.paranormalSpecials) === null);
+    (!isParanormal || paranormalSetupError(room.players.length, room.paranormalSpecials) === null) &&
+    (!isDeadshift || teamName.trim().length > 0);
+
+  function startGame() {
+    setSetupError(null);
+    if (!isDeadshift) return socket.emit('tv:start-game');
+    socket.emit('tv:set-deadshift-team', teamName, (result) => {
+      if (!result.ok) setSetupError(result.error);
+      else socket.emit('tv:start-game');
+    });
+  }
 
   if (room.phase === 'playing') {
     return (
@@ -96,6 +111,8 @@ export function TvScreen() {
           <TriviaRoyaleTv view={room.game} players={room.players} language={lang} />
         ) : room.doodle ? (
           <DoodleTv view={room.doodle} players={room.players} language={lang} />
+        ) : room.deadshift ? (
+          <DeadshiftTv view={room.deadshift} players={room.players} language={lang} />
         ) : (
           <div className="tv-center">
             <p className="eyebrow">{t(lang, 'nowPlaying')}</p>
@@ -171,10 +188,19 @@ export function TvScreen() {
           <ParanormalLobbySetup specials={room.paranormalSpecials} playerCount={room.players.length} language={lang} />
         )}
 
-        <button type="button" className="btn primary start" disabled={!canStart} onClick={() => socket.emit('tv:start-game')}>
+        {isDeadshift && (
+          <label className="stack">
+            {t(lang, 'dsTeamName')}
+            <input className="input" value={teamName} onChange={(event) => setTeamName(event.target.value)} maxLength={DEADSHIFT_TEAM_NAME_LENGTH} placeholder={t(lang, 'dsTeamPlaceholder')} />
+          </label>
+        )}
+        {setupError && <p className="error">{setupError}</p>}
+        <button type="button" className="btn primary start" disabled={!canStart} onClick={startGame}>
           {selectedGame
             ? canStart
               ? t(lang, 'startGame', { name: selectedGame.name })
+              : isDeadshift && !teamName.trim() && room.players.length >= selectedGame.minPlayers && room.players.length <= selectedGame.maxPlayers
+              ? t(lang, 'dsTeamPlaceholder')
               : t(lang, 'gameNeedsPlayers', { name: selectedGame.name, min: selectedGame.minPlayers, max: selectedGame.maxPlayers })
             : t(lang, 'pickGameToStart')}
         </button>

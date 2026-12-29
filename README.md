@@ -75,7 +75,17 @@ Drawing and guessing for 3 to 20 players, in two phases.
 
 Timers are the engine's defaults, not from the spec: 30s per turn, 60s discussion, 45s vote. Word matching ignores case, accents, and punctuation. Engine: [server/src/games/doodle-duel.ts](server/src/games/doodle-duel.ts). Words: [server/src/games/doodle-words.ts](server/src/games/doodle-words.ts), with about 100 per language. Shared types: [shared/src/doodle.ts](shared/src/doodle.ts).
 
-DeadShift is listed as a placeholder ("Coming soon") and has no rules yet.
+### DeadShift
+
+Two to eight players fight endless, increasingly difficult waves on the TV. The host enters a team name in the lobby. On each phone, the left stick moves and the right stick aims and fires; the top buttons use a grenade or health kit. Weapons reload automatically and have unlimited reserve ammunition.
+
+Kills pay the player who made them (including kills by their sentries). The phone shop is available throughout the game: buy weapons, grenades, health kits, armor or sentries; upgrade the equipped weapon's damage, fire rate, reload speed or magazine; and purchase adjacent map sections. Sentries are placed at the buyer's current position. Weapon upgrades apply only to that weapon.
+
+Clearing a wave starts a 30-second break. Downed players return at the start of the break with a basic pistol, losing purchased weapons, weapon upgrades and armor; their money and unused supplies are retained. The run ends when no connected player remains alive. The leaderboard ranks teams by rounds survived, then kills, and stores the team name, map, rounds and kills.
+
+The server writes the top 100 runs to `server/data/deadshift-leaderboard.json` (ignored by Git). Set `DEADSHIFT_LEADERBOARD_PATH` to an absolute path to store it elsewhere; ensure its directory is writable. Save/load failures are shown in-game and logged by the server. Abandoning a run with the TV's back-to-lobby button does not record a score.
+
+Game logic is in [server/src/games/deadshift.ts](server/src/games/deadshift.ts); map definitions and balancing values are in [shared/src/deadshift.ts](shared/src/deadshift.ts). The initial map has purchasable connected sections. To add maps, define their sections, adjacency, starting section and spawn point there and wire a selection into the lobby. Run focused tests with `node --import tsx --test server/test/deadshift.test.ts`.
 
 ## Known limitations
 

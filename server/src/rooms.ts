@@ -10,6 +10,7 @@ import {
 import type { TriviaRoyale } from './games/trivia-royale.js';
 import { PARANORMAL_DEFAULT_SPECIALS, type ParanormalVillage } from './games/paranormal-village.js';
 import type { DoodleDuel } from './games/doodle-duel.js';
+import type { DeadShift } from './games/deadshift.js';
 
 // Omits easily confused characters (0/O, 1/I/L) since codes are typed on phones.
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -29,6 +30,8 @@ export interface Room {
   paranormalSpecials: ParanormalRole[];
   /** Running Doodle Duel game, if one has been started from the lobby. */
   doodle: DoodleDuel | null;
+  deadshift: DeadShift | null;
+  deadshiftTeam: string;
 }
 
 export class RoomStore {
@@ -46,6 +49,8 @@ export class RoomStore {
       paranormal: null,
       paranormalSpecials: [...PARANORMAL_DEFAULT_SPECIALS],
       doodle: null,
+      deadshift: null,
+      deadshiftTeam: '',
     };
     this.rooms.set(room.code, room);
     return room;
@@ -93,6 +98,8 @@ export function toRoomState(room: Room): RoomState {
     paranormal: room.paranormal?.view() ?? null,
     paranormalSpecials: [...room.paranormalSpecials],
     doodle: room.doodle?.view() ?? null,
+    deadshift: room.deadshift?.view() ?? null,
+    deadshiftTeam: room.deadshiftTeam,
   };
 }
 

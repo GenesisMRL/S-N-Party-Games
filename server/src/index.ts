@@ -6,6 +6,7 @@ import express from 'express';
 import { Server, type Socket } from 'socket.io';
 import {
   LANGUAGES,
+  DEADSHIFT_TEAM_NAME_LENGTH,
   MAX_NAME_LENGTH,
   PARANORMAL_SPECIALS,
   paranormalSetupError,
@@ -16,6 +17,7 @@ import { RoomStore, findGame, toRoomState, type Room } from './rooms.js';
 import { TriviaRoyale } from './games/trivia-royale.js';
 import { ParanormalVillage } from './games/paranormal-village.js';
 import { DoodleDuel } from './games/doodle-duel.js';
+import { DeadShift } from './games/deadshift.js';
 
 type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
@@ -70,6 +72,7 @@ function closeRoom(room: Room, reason: string): void {
   room.trivia?.dispose();
   room.paranormal?.dispose();
   room.doodle?.dispose();
+  room.deadshift?.dispose();
   io.to(room.code).emit('room:closed', reason);
   io.socketsLeave(room.code);
   rooms.delete(room.code);
@@ -109,6 +112,7 @@ io.on('connection', (socket: AppSocket) => {
     if (!room || !game || room.phase !== 'lobby') return;
     if (room.players.size < game.minPlayers || room.players.size > game.maxPlayers) return;
     if (game.id === 'paranormal-village' && paranormalSetupError(room.players.size, room.paranormalSpecials)) return;
+    if (game.id === 'deadshift' && !room.deadshiftTeam) return;
     room.phase = 'playing';
     if (game.id === 'trivia-royale') {
       room.trivia = new TriviaRoyale([...room.players.keys()], room.language, () => broadcastState(room));
@@ -124,6 +128,10 @@ io.on('connection', (socket: AppSocket) => {
       room.doodle = new DoodleDuel([...room.players.keys()], room.language, () => broadcastGames(room));
       room.doodle.start();
     }
+    if (game.id === 'deadshift') {
+      room.deadshift = new DeadShift([...room.players.keys()], room.deadshiftTeam, () => broadcastState(room));
+      room.deadshift.start();
+    }
     broadcastGames(room);
   });
 
@@ -136,6 +144,8 @@ io.on('connection', (socket: AppSocket) => {
     room.paranormal = null;
     room.doodle?.dispose();
     room.doodle = null;
+    room.deadshift?.dispose();
+    room.deadshift = null;
     room.phase = 'lobby';
     broadcastState(room);
   });
@@ -196,6 +206,28 @@ io.on('connection', (socket: AppSocket) => {
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
+  socket.on('tv:set-deadshift-team', (team, ack) => {
+    const room = rooms.findHostedBy(socket.id);
+    if (!room || room.phase !== 'lobby') return ack({ ok: false, error: 'Team name can only be set in the lobby.' });
+    if (typeof team !== 'string' || !team.trim() || team.trim().length > DEADSHIFT_TEAM_NAME_LENGTH) {
+      return ack({ ok: false, error: `Team name must be 1-${DEADSHIFT_TEAM_NAME_LENGTH} characters.` });
+    }
+    room.deadshiftTeam = team.trim();
+    broadcastState(room);
+    ack({ ok: true, data: null });
+  });
+
+  socket.on('player:deadshift-input', (input) => {
+    rooms.findJoinedBy(socket.id)?.deadshift?.setInput(socket.id, input);
+  });
+
+  socket.on('player:deadshift', (action, ack) => {
+    const room = rooms.findJoinedBy(socket.id);
+    if (!room?.deadshift) return ack({ ok: false, error: 'No DeadShift game is running.' });
+    const error = room.deadshift.act(socket.id, action);
+    ack(error ? { ok: false, error } : { ok: true, data: null });
+  });
+
   socket.on('player:join', ({ roomCode, name }, ack) => {
     const room = rooms.get(roomCode);
     if (!room) return ack({ ok: false, error: 'Room not found. Check the code on the TV.' });
@@ -222,6 +254,7 @@ io.on('connection', (socket: AppSocket) => {
       joined.trivia?.removePlayer(socket.id);
       joined.paranormal?.removePlayer(socket.id);
       joined.doodle?.removePlayer(socket.id);
+      joined.deadshift?.removePlayer(socket.id);
       broadcastState(joined);
     }
   });

@@ -1,0 +1,62 @@
+.ds-tv, .ds-controller {
+  color: #e6e5d6;
+  background: #101413;
+  font-family: system-ui, sans-serif;
+}
+
+.ds-tv {
+  position: relative;
+  padding: 1rem;
+  border: 1px solid #545b4b;
+}
+
+.ds-tv-header, .ds-tv-players {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: .5rem;
+  letter-spacing: .05em;
+}
+
+.ds-tv-header strong { color: #d98c61; letter-spacing: .2em; }
+.ds-tv-header strong span { color: #b7c1b2; letter-spacing: normal; }
+.ds-arena { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100dvh - 14rem); margin: 0 auto; background: #090b0b; }
+.ds-tv-players span { border-left: 4px solid; padding-left: .5rem; }
+.ds-result { padding: 1rem; text-align: center; }
+.ds-result h1 { color: #db8466; text-transform: uppercase; }
+.ds-result ol { display: inline-block; text-align: left; line-height: 1.8; max-height: 14rem; overflow: auto; }
+
+.ds-controller-main {
+  min-height: 100dvh;
+  background: #101413;
+}
+
+.ds-controller {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: .75rem;
+}
+
+.ds-actions { display: flex; justify-content: space-between; gap: .4rem; }
+.ds-actions button, .ds-shop button {
+  color: #e6e5d6;
+  background: #303b33;
+  border: 1px solid #798875;
+  border-radius: .4rem;
+  padding: .7rem;
+  font: inherit;
+  font-weight: bold;
+}
+.ds-actions button:disabled, .ds-shop button:disabled { opacity: .4; }
+.ds-status { display: grid; gap: .3rem; text-align: center; padding: 1rem .25rem; }
+.ds-status strong { color: #e59b75; }
+.ds-hint { color: #a4b09f; text-align: center; font-size: .8rem; }
+.ds-sticks { display: flex; justify-content: space-around; align-items: end; gap: .5rem; flex: 1; padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
+.ds-stick-wrap { display: flex; flex-direction: column; align-items: center; gap: .5rem; font-size: .7rem; font-weight: bold; color: #a4b09f; }
+.ds-stick { width: min(38vw, 180px); aspect-ratio: 1; border-radius: 50%; border: 2px solid #758474; background: #26332c; display: grid; place-items: center; touch-action: none; user-select: none; }
+.ds-stick-knob { width: 40%; aspect-ratio: 1; border-radius: 50%; background: #9bab99; border: 4px solid #bdc5b6; pointer-events: none; }
+.ds-shop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; overflow-y: auto; padding-bottom: 2rem; }
+.ds-shop h3 { grid-column: 1 / -1; margin: .8rem 0 0; color: #d98c61; text-align: left; }
+.ds-shop button { text-align: left; font-size: .9rem; }

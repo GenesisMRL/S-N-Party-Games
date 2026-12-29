@@ -1,6 +1,7 @@
 import type { Language } from './i18n.js';
 import type { DoodleAction, DoodleDuelView, DoodlePrivateView } from './doodle.js';
 import type { ParanormalAction, ParanormalPrivateView, ParanormalRole, ParanormalView } from './paranormal.js';
+import type { DeadshiftAction, DeadshiftInput, DeadshiftView } from './deadshift.js';
 
 export const ROOM_CODE_LENGTH = 4;
 export const MAX_NAME_LENGTH = 16;
@@ -32,7 +33,7 @@ export const GAMES: GameInfo[] = [
   {
     id: 'deadshift',
     name: 'DeadShift',
-    description: 'Coming soon.',
+    description: 'Fight together through endless waves of the undead.',
     minPlayers: 2,
     maxPlayers: 8,
   },
@@ -123,6 +124,7 @@ export interface TriviaRoyaleView {
 export * from './i18n.js';
 export * from './paranormal.js';
 export * from './doodle.js';
+export * from './deadshift.js';
 
 export interface RoomState {
   code: string;
@@ -139,6 +141,8 @@ export interface RoomState {
   paranormalSpecials: ParanormalRole[];
   /** Live Doodle Duel state while that game runs; null otherwise. */
   doodle: DoodleDuelView | null;
+  deadshift: DeadshiftView | null;
+  deadshiftTeam: string;
 }
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -160,6 +164,9 @@ export interface ClientToServerEvents {
   'tv:set-paranormal-specials': (specials: ParanormalRole[], ack: (result: Result<null>) => void) => void;
   'player:paranormal': (action: ParanormalAction, ack: (result: Result<null>) => void) => void;
   'player:doodle': (action: DoodleAction, ack: (result: Result<null>) => void) => void;
+  'tv:set-deadshift-team': (team: string, ack: (result: Result<null>) => void) => void;
+  'player:deadshift-input': (input: DeadshiftInput) => void;
+  'player:deadshift': (action: DeadshiftAction, ack: (result: Result<null>) => void) => void;
 }
 
 export interface ServerToClientEvents {

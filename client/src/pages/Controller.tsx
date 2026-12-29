@@ -5,6 +5,7 @@ import { socket } from '../lib/socket';
 import { TriviaRoyaleController, type TriviaAction } from '../games/TriviaRoyaleController';
 import { ParanormalController } from '../games/ParanormalController';
 import { DoodleController } from '../games/DoodleController';
+import { DeadshiftController } from '../games/DeadshiftController';
 
 const NAME_STORAGE_KEY = 'sn-party-games:player-name';
 
@@ -140,6 +141,10 @@ export function Controller() {
         {error && <p className="error">{error}</p>}
       </main>
     );
+  }
+
+  if (room.phase === 'playing' && room.deadshift) {
+    return <main className="ds-controller-main"><DeadshiftController playerId={playerId} view={room.deadshift} language={lang} /></main>;
   }
 
   const selectedGame = GAMES.find((game) => game.id === room.selectedGameId);
