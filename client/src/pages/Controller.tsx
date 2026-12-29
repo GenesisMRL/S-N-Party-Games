@@ -1,0 +1,201 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { GAMES, MAX_NAME_LENGTH, t, type DoodleAction, type DoodlePrivateView, type ParanormalAction, type ParanormalPrivateView, type Result, type RoomState } from '@sn-party-games/shared';
+import { socket } from '../lib/socket';
+import { TriviaRoyaleController, type TriviaAction } from '../games/TriviaRoyaleController';
+import { ParanormalController } from '../games/ParanormalController';
+import { DoodleController } from '../games/DoodleController';
+
+const NAME_STORAGE_KEY = 'sn-party-games:player-name';
+
+export function Controller() {
+  const { code = '' } = useParams();
+  const roomCode = code.toUpperCase();
+
+  const [name, setName] = useState(() => localStorage.getItem(NAME_STORAGE_KEY) ?? '');
+  const [playerId, setPlayerId] = useState<string | null>(null);
+  const [room, setRoom] = useState<RoomState | null>(null);
+  const [secret, setSecret] = useState<ParanormalPrivateView | null>(null);
+  const [doodleSecret, setDoodleSecret] = useState<DoodlePrivateView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [closedReason, setClosedReason] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onState = (state: RoomState) => setRoom(state);
+    const onSecret = (view: ParanormalPrivateView) => setSecret(view);
+    const onDoodleSecret = (view: DoodlePrivateView) => setDoodleSecret(view);
+    const onClosed = (reason: string) => {
+      setClosedReason(reason);
+      setPlayerId(null);
+      setRoom(null);
+      setSecret(null);
+      setDoodleSecret(null);
+    };
+
+    socket.on('room:state', onState);
+    socket.on('paranormal:private', onSecret);
+    socket.on('doodle:private', onDoodleSecret);
+    socket.on('room:closed', onClosed);
+    socket.connect();
+
+    return () => {
+      socket.off('room:state', onState);
+      socket.off('paranormal:private', onSecret);
+      socket.off('doodle:private', onDoodleSecret);
+      socket.off('room:closed', onClosed);
+      socket.disconnect();
+    };
+  }, []);
+
+  // Secret roles only exist while a Paranormal Village game is running.
+  useEffect(() => {
+    if (!room?.paranormal) setSecret(null);
+  }, [room?.paranormal]);
+
+  useEffect(() => {
+    if (!room?.doodle) setDoodleSecret(null);
+  }, [room?.doodle]);
+
+  // Before joining there is no room yet, so the join screen stays in English.
+  const lang = room?.language ?? 'en';
+
+  function handleJoin(event: FormEvent) {
+    event.preventDefault();
+    const trimmed = name.trim();
+    setError(null);
+    socket.emit('player:join', { roomCode, name: trimmed }, (result) => {
+      if (result.ok) {
+        localStorage.setItem(NAME_STORAGE_KEY, trimmed);
+        setPlayerId(result.data.playerId);
+        setRoom(result.data.state);
+      } else {
+        setError(result.error);
+      }
+    });
+  }
+
+  function handleTriviaAction(action: TriviaAction): Promise<string | null> {
+    return new Promise((resolve) => {
+      const done = (result: Result<null>) => resolve(result.ok ? null : result.error);
+      switch (action.type) {
+        case 'vote':
+          socket.emit('player:vote', { index: action.index }, done);
+          break;
+        case 'bet':
+          socket.emit('player:bet', { amount: action.amount }, done);
+          break;
+        case 'answer':
+          socket.emit('player:answer', { choice: action.choice }, done);
+          break;
+        case 'target':
+          socket.emit('player:target', { playerId: action.playerId }, done);
+          break;
+      }
+    });
+  }
+
+  function handleParanormalAction(action: ParanormalAction): Promise<string | null> {
+    return new Promise((resolve) => {
+      socket.emit('player:paranormal', action, (result: Result<null>) => resolve(result.ok ? null : result.error));
+    });
+  }
+
+  function handleDoodleAction(action: DoodleAction): Promise<string | null> {
+    return new Promise((resolve) => {
+      socket.emit('player:doodle', action, (result: Result<null>) => resolve(result.ok ? null : result.error));
+    });
+  }
+
+  if (closedReason) {
+    return (
+      <main className="controller center">
+        <h1>{t(lang, 'roomClosed')}</h1>
+        <p className="muted">{closedReason}</p>
+        <Link className="btn primary" to="/">
+          {t(lang, 'backHome')}
+        </Link>
+      </main>
+    );
+  }
+
+  if (!playerId || !room) {
+    return (
+      <main className="controller center">
+        <p className="eyebrow">{t(lang, 'roomLabel')}</p>
+        <h1 className="room-code-big">{roomCode}</h1>
+        <form className="stack" onSubmit={handleJoin}>
+          <input
+            className="input"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t(lang, 'yourName')}
+            maxLength={MAX_NAME_LENGTH}
+            autoComplete="nickname"
+            autoFocus
+          />
+          <button type="submit" className="btn primary" disabled={name.trim().length === 0}>
+            {t(lang, 'joinGame')}
+          </button>
+        </form>
+        {error && <p className="error">{error}</p>}
+      </main>
+    );
+  }
+
+  const selectedGame = GAMES.find((game) => game.id === room.selectedGameId);
+
+  return (
+    <main className="controller center">
+      {room.phase === 'playing' ? (
+        room.paranormal ? (
+          <ParanormalController
+            playerId={playerId}
+            players={room.players}
+            view={room.paranormal}
+            secret={secret}
+            language={lang}
+            onAction={handleParanormalAction}
+          />
+        ) : room.game ? (
+          <TriviaRoyaleController
+            playerId={playerId}
+            players={room.players}
+            view={room.game}
+            language={lang}
+            onAction={handleTriviaAction}
+          />
+        ) : room.doodle ? (
+          <DoodleController
+            playerId={playerId}
+            players={room.players}
+            view={room.doodle}
+            secret={doodleSecret}
+            language={lang}
+            onAction={handleDoodleAction}
+          />
+        ) : (
+          <>
+            <p className="eyebrow">{t(lang, 'gameInProgress')}</p>
+            <h1>{selectedGame?.name}</h1>
+            <p className="muted">{t(lang, 'notBuilt')}</p>
+          </>
+        )
+      ) : (
+        <>
+          <p className="eyebrow">{t(lang, 'youreIn', { name: room.players.find((p) => p.id === playerId)?.name ?? '' })}</p>
+          <h1>{selectedGame ? selectedGame.name : t(lang, 'waitingForGame')}</h1>
+          <p className="muted">{selectedGame ? selectedGame.description : t(lang, 'hostPicking')}</p>
+        </>
+      )}
+
+      <p className="muted small">{t(lang, 'playerCount', { count: room.players.length, code: room.code })}</p>
+      <ul className="player-list">
+        {room.players.map((player) => (
+          <li key={player.id} className={`chip ${player.id === playerId ? 'me' : ''}`}>
+            {player.name}
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}

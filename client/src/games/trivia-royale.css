@@ -1,0 +1,293 @@
+.trivia {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  align-items: stretch;
+  gap: 1.5rem;
+}
+
+.trivia-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 1.25rem;
+  color: #aab;
+}
+
+.trivia .timer {
+  font-variant-numeric: tabular-nums;
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: #ff5a6e;
+}
+
+.trivia-question {
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  text-align: center;
+  margin: 0.5rem 0;
+}
+
+.choices {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: 14px;
+  background: #1c1a2e;
+  font-size: clamp(1.2rem, 2.4vw, 1.8rem);
+  border: 3px solid transparent;
+}
+
+.choice.correct {
+  background: #1f5d3a;
+  border-color: #3ddc84;
+}
+
+.choice.wrong {
+  opacity: 0.45;
+}
+
+.choice-label {
+  font-weight: 700;
+  color: #ff5a6e;
+  min-width: 1.5em;
+}
+
+.choice-text {
+  flex: 1;
+}
+
+.choice-count {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.trivia-status {
+  text-align: center;
+  font-size: 1.4rem;
+  margin: 0;
+}
+
+.trivia-alive {
+  justify-content: center;
+}
+
+.trivia-headline {
+  text-align: center;
+  font-size: clamp(2.2rem, 6vw, 4rem);
+  margin: 0;
+}
+
+.scoreboard {
+  list-style: none;
+  padding: 0;
+  margin: 0 auto;
+  width: min(640px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.scoreboard li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.9rem 1.2rem;
+  border-radius: 12px;
+  background: #1c1a2e;
+  font-size: 1.4rem;
+}
+
+.scoreboard li.winner {
+  background: #1f5d3a;
+}
+
+.scoreboard small {
+  color: #aab;
+}
+
+.trivia-controller {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1rem;
+  width: 100%;
+  text-align: center;
+}
+
+.trivia-controller h1 {
+  margin: 0.5rem 0;
+}
+
+.trivia-controller h1.good {
+  color: #3ddc84;
+}
+
+.trivia-controller h1.bad {
+  color: #ff5a6e;
+}
+
+.trivia-controller-question {
+  font-size: 1.4rem;
+  margin: 0;
+}
+
+.answer-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.answer {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: #1c1a2e;
+  color: inherit;
+  font-size: 1.1rem;
+  text-align: left;
+}
+
+.answer:not(:disabled) {
+  cursor: pointer;
+}
+
+.answer.picked {
+  border-color: #ff5a6e;
+  background: #3a1d2e;
+}
+
+.answer:disabled:not(.picked) {
+  opacity: 0.4;
+}
+
+.trivia-theme {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #ff5a6e;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.bet-input {
+  font-size: 2rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.bet-presets {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+}
+
+.trivia-delta {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.delta-pos {
+  color: #3ddc84;
+}
+
+.delta-neg {
+  color: #ff5a6e;
+}
+
+.theme-card {
+  justify-content: space-between;
+}
+
+.scoreboard li.left {
+  opacity: 0.5;
+}
+
+.towers {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: clamp(0.75rem, 3vw, 2.5rem);
+  height: min(320px, 40vh);
+  padding-top: 1rem;
+}
+
+.tower {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  min-width: 70px;
+  font-size: 1.1rem;
+}
+
+.tower.left {
+  opacity: 0.4;
+}
+
+.tower.fallen {
+  opacity: 0.35;
+}
+
+.tower.fallen .tower-bar {
+  background: repeating-linear-gradient(45deg, #444 0 6px, #222 6px 12px);
+  height: 4% !important;
+}
+
+.tower-score {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 0.3rem;
+}
+
+.tower-track {
+  flex: 1;
+  width: 56px;
+  display: flex;
+  align-items: flex-end;
+}
+
+.tower-bar {
+  width: 100%;
+  background: linear-gradient(#ff5a6e, #7a2a46);
+  border-radius: 8px 8px 0 0;
+  transition: height 0.5s ease-out;
+}
+
+.tower.picker .tower-bar {
+  box-shadow: 0 0 0 3px #ffd34e;
+}
+
+.tower.toppled .tower-bar {
+  animation: topple 0.6s ease-in forwards;
+  transform-origin: bottom center;
+}
+
+.tower-name {
+  margin-top: 0.4rem;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes topple {
+  to {
+    transform: rotate(35deg) translateY(40%);
+    opacity: 0.2;
+  }
+}

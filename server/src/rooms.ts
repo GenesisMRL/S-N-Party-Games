@@ -1,0 +1,101 @@
+import { randomInt } from 'node:crypto';
+import {
+  GAMES,
+  ROOM_CODE_LENGTH,
+  type Language,
+  type ParanormalRole,
+  type RoomState,
+  type Player,
+} from '@sn-party-games/shared';
+import type { TriviaRoyale } from './games/trivia-royale.js';
+import { PARANORMAL_DEFAULT_SPECIALS, type ParanormalVillage } from './games/paranormal-village.js';
+import type { DoodleDuel } from './games/doodle-duel.js';
+
+// Omits easily confused characters (0/O, 1/I/L) since codes are typed on phones.
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+export interface Room {
+  code: string;
+  hostId: string;
+  players: Map<string, Player>;
+  phase: RoomState['phase'];
+  language: Language;
+  selectedGameId: string | null;
+  /** Running Trivia Royale game, if one has been started from the lobby. */
+  trivia: TriviaRoyale | null;
+  /** Running Paranormal Village game, if one has been started from the lobby. */
+  paranormal: ParanormalVillage | null;
+  /** Lobby role setup for Paranormal Village. */
+  paranormalSpecials: ParanormalRole[];
+  /** Running Doodle Duel game, if one has been started from the lobby. */
+  doodle: DoodleDuel | null;
+}
+
+export class RoomStore {
+  private rooms = new Map<string, Room>();
+
+  create(hostId: string): Room {
+    const room: Room = {
+      code: this.generateCode(),
+      hostId,
+      players: new Map(),
+      phase: 'lobby',
+      language: 'en',
+      selectedGameId: null,
+      trivia: null,
+      paranormal: null,
+      paranormalSpecials: [...PARANORMAL_DEFAULT_SPECIALS],
+      doodle: null,
+    };
+    this.rooms.set(room.code, room);
+    return room;
+  }
+
+  get(code: string): Room | undefined {
+    return this.rooms.get(code.trim().toUpperCase());
+  }
+
+  findHostedBy(socketId: string): Room | undefined {
+    for (const room of this.rooms.values()) {
+      if (room.hostId === socketId) return room;
+    }
+    return undefined;
+  }
+
+  findJoinedBy(socketId: string): Room | undefined {
+    for (const room of this.rooms.values()) {
+      if (room.players.has(socketId)) return room;
+    }
+    return undefined;
+  }
+
+  delete(code: string): void {
+    this.rooms.delete(code);
+  }
+
+  private generateCode(): string {
+    let code: string;
+    do {
+      code = Array.from({ length: ROOM_CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
+    } while (this.rooms.has(code));
+    return code;
+  }
+}
+
+export function toRoomState(room: Room): RoomState {
+  return {
+    code: room.code,
+    players: [...room.players.values()],
+    phase: room.phase,
+    language: room.language,
+    selectedGameId: room.selectedGameId,
+    game: room.trivia?.view() ?? null,
+    paranormal: room.paranormal?.view() ?? null,
+    paranormalSpecials: [...room.paranormalSpecials],
+    doodle: room.doodle?.view() ?? null,
+  };
+}
+
+export function findGame(gameId: string | null) {
+  return GAMES.find((game) => game.id === gameId);
+}

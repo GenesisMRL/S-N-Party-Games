@@ -1,2 +1,83 @@
-# S-N-Party-Games
-A browser game made for SuNo Smart Home. Use the TV and mobile phones as controllers to play a selection of mini-games with everyone!
+# S&N Party Games
+
+A multiplayer browser party game. The TV shows the game, and phones join through a QR code and act as controllers.
+
+## Stack
+
+- **client/**: Vite + React + TypeScript (TV screen, landing page, phone controller)
+- **server/**: Node + Express + Socket.IO (rooms, players, game state)
+- **shared/**: protocol types and the mini-game registry, used by both
+
+## Getting started
+
+```bash
+npm install
+npm run dev
+```
+
+- Open `http://localhost:5173` on the TV and choose **Start a room**. The QR code appears on screen.
+- Scan the QR code with a phone on the same Wi-Fi network. The phone opens the controller page and asks for a name.
+- Pick a game on the TV and press start once the player count is in range.
+
+The TV builds the join link from its LAN IP, so phones cannot use `localhost`. If the QR code points at the wrong address, check that the TV and phones share a network.
+
+## Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Run the server (port 3001) and Vite (port 5173) together |
+| `npm run build` | Build the client into `client/dist` |
+| `npm start` | Run the server, serving the built client |
+| `npm run typecheck` | Type-check the server and client |
+
+## Adding a mini-game
+
+Games are listed in `GAMES` in [shared/src/index.ts](shared/src/index.ts). A game with no implementation shows a placeholder when started.
+
+### Trivia Royale
+
+Everyone answers multiple-choice questions on their phone. The game has three acts.
+
+**Act 1: Theme rounds.** Three rounds of 10 questions each. At the start of each round, players vote on a theme from three options (most votes wins, ties are random). Correct answers score 500–1000 points, more for answering faster. A wrong answer or no answer scores 0. Nobody is eliminated.
+
+**Act 2: High stakes.** Six random questions. Before each question, only its theme is shown, and each player bets any whole number of points they have (up to their full score). A correct answer doubles the bet. A wrong answer or no answer loses the bet.
+
+**Act 3: The tower.** Each player's tower is as tall as their points. Random questions follow with no question cap. Every question has a fixed 5-second answer window. While it is open, every tower slowly shrinks, and a wrong answer knocks an extra 10% off the answerer's tower. The window ends early only when every player still in the game has answered. The fastest correct answerer picks another tower to topple (-15%).
+
+After each question, any tower below 1 point falls and that player is out. If every tower falls on the same question, the tallest tower before that question survives (ties are broken at random). The game ends when one tower is left standing, and that player wins. Players who leave mid-game keep their score and stop playing.
+
+The rules are a first pass and can be tuned. Question timers for acts 1 and 2 are 15s, and the topple pick is 10s. Decay, penalty, and elimination constants are at the top of the engine. Engine: [server/src/games/trivia-royale.ts](server/src/games/trivia-royale.ts). Questions: [server/src/games/trivia-questions.ts](server/src/games/trivia-questions.ts), with one file per category in [server/src/games/trivia-bank/](server/src/games/trivia-bank/). The bank has 10 categories with about 100 bilingual questions each.
+
+**Language.** The host picks English or Portuguese (pt-PT) in the TV lobby. The language applies to the TV, phone controllers, question text, and theme names for that room. It can only be changed in the lobby. UI strings live in [shared/src/i18n.ts](shared/src/i18n.ts).
+
+### Paranormal Village
+
+A replica of Werewolves of Miller's Hollow for 8 to 18 players. In the TV lobby, the host toggles special roles (Seer, Witch, Little Girl, Cupid, Hunter by default, plus the others). The game deals Werewolves and Simple Villagers for the rest, using a fixed werewolf count per player total. Setup is rejected if the special roles do not fit.
+
+Each night, roles act in order on their phones: Cupid, Actor, Wise Monkey, Seer, Spy (Little Girl), Werewolves, Mighty Wolf-Mother, Witch, Colossus. The day has a 2-minute debate that ends early when everyone is ready, then a vote, with Devoted Servant, Hunter, and Scapegoat resolving on top of it. Public views never show who is still awaited, so roles do not leak. The engine is [server/src/games/paranormal-village.ts](server/src/games/paranormal-village.ts), with shared types in [shared/src/paranormal.ts](shared/src/paranormal.ts).
+
+Timers exist for every stage (the rulebook has none), so an idle phone cannot stall the game. Stage durations are constants at the top of the engine. Interpretations to check against the rulebook:
+
+- Little Girl catch chance is 50%.
+- Scapegoat picks are capped at `floor(alive / 2)`.
+- Mighty Wolf-Mother's ability is used on nights 1 and 2 only.
+- Actor's emblem pool excludes Cupid, Puppeteer, Devoted Servant, Village Idiot, Actor, and Mother.
+- The Witch may heal herself.
+- Colossus and Bear Tamer hand-raise identification is simulated by the TV.
+
+### Doodle Duel
+
+Drawing and guessing for 3 to 20 players, in two phases.
+
+**Phase 1: Quick draw.** Each round, one player draws on their phone from one of three random words, while everyone else guesses on their phone. The round lasts up to 3 minutes and ends early once every guesser is correct. The first correct guess scores 1 point.
+
+**Phase 2: Impostors.** Most players receive a word. A few are impostors (1 for 3–7 players, 2 for 8–14, 3 for 15–20) and receive none. Players take turns adding one line to a shared drawing. The cycle runs three laps before the first vote, then one lap after each ejection. After the drawing, everyone discusses and votes someone out. Ties eject nobody. The innocents win by ejecting every impostor, and the impostors win by guessing the word or by reaching parity with the innocents. Each member of the winning side earns 2 points.
+
+Timers are the engine's defaults, not from the spec: 30s per turn, 60s discussion, 45s vote. Word matching ignores case, accents, and punctuation. Engine: [server/src/games/doodle-duel.ts](server/src/games/doodle-duel.ts). Words: [server/src/games/doodle-words.ts](server/src/games/doodle-words.ts), with about 100 per language. Shared types: [shared/src/doodle.ts](shared/src/doodle.ts).
+
+DeadShift is listed as a placeholder ("Coming soon") and has no rules yet.
+
+## Known limitations
+
+- Rooms are held in memory and are lost when the server restarts.
+- There is no reconnection handling. A phone that drops off the network leaves the room, and a TV that reloads closes its room.

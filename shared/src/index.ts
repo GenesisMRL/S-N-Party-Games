@@ -1,0 +1,172 @@
+import type { Language } from './i18n.js';
+import type { DoodleAction, DoodleDuelView, DoodlePrivateView } from './doodle.js';
+import type { ParanormalAction, ParanormalPrivateView, ParanormalRole, ParanormalView } from './paranormal.js';
+
+export const ROOM_CODE_LENGTH = 4;
+export const MAX_NAME_LENGTH = 16;
+
+export interface GameInfo {
+  id: string;
+  name: string;
+  description: string;
+  minPlayers: number;
+  maxPlayers: number;
+}
+
+/** Registry of mini-games. Only games with an implementation show live game views. */
+export const GAMES: GameInfo[] = [
+  {
+    id: 'trivia-royale',
+    name: 'Trivia Royale',
+    description: 'Vote on themes, bet your points, then hold your tower. Only one survives.',
+    minPlayers: 2,
+    maxPlayers: 20,
+  },
+  {
+    id: 'paranormal-village',
+    name: 'Paranormal Village',
+    description: 'Werewolves of Miller\'s Hollow: hunt the wolves by night, hang suspects by day.',
+    minPlayers: 8,
+    maxPlayers: 18,
+  },
+  {
+    id: 'deadshift',
+    name: 'DeadShift',
+    description: 'Coming soon.',
+    minPlayers: 2,
+    maxPlayers: 8,
+  },
+  {
+    id: 'reaction-race',
+    name: 'Reaction Race',
+    description: 'Tap the moment the screen turns green.',
+    minPlayers: 2,
+    maxPlayers: 20,
+  },
+  {
+    id: 'doodle-duel',
+    name: 'Doodle Duel',
+    description: 'Draw on your phone, guess on the TV.',
+    minPlayers: 3,
+    maxPlayers: 20,
+  },
+];
+
+export interface Player {
+  id: string;
+  name: string;
+}
+
+/** Acts of Trivia Royale: theme rounds, high-stakes bets, then the tower climb. */
+export type TriviaAct = 1 | 2 | 3;
+
+export type TriviaStage =
+  /** Act 1: players vote on the theme for the next 10 questions. */
+  | 'theme-vote'
+  /** Act 2: the theme is shown and players lock a bet before the question. */
+  | 'bet'
+  | 'question'
+  /** Answer revealed. Act 3 may follow with a target stage. */
+  | 'reveal'
+  /** Act 3: the first correct answerer picks a tower to topple. */
+  | 'target'
+  | 'finished';
+
+export interface TriviaRoyaleView {
+  act: TriviaAct;
+  stage: TriviaStage;
+  /** Act 1 round (1-3). Null outside act 1. */
+  round: number | null;
+  totalRounds: number;
+  /** Question number within the current act (1-based). */
+  questionNumber: number;
+  /** Null in act 3, which has no question cap. */
+  totalQuestions: number | null;
+  theme: string | null;
+  /** Theme options during a vote. */
+  themeOptions: string[] | null;
+  /** Vote counts per theme option, in the same order as themeOptions. */
+  themeVotes: number[] | null;
+  votedIds: string[];
+  /** Players who have locked a bet this question (amounts stay private until the reveal). */
+  betIds: string[];
+  question: { text: string; choices: string[] } | null;
+  /** Milliseconds until the current stage ends. Relative, so client clocks don't matter. */
+  endsInMs: number | null;
+  answeredIds: string[];
+  /** Players who are still in the game. */
+  activeIds: string[];
+  /** Players who left the room mid-game. */
+  leftIds: string[];
+  /** Act 3 players whose towers fell too low to keep playing. */
+  eliminatedIds: string[];
+  /** Points for each player. In act 3 these are tower heights. */
+  scores: Record<string, number>;
+  reveal: {
+    correctIndex: number;
+    choiceCounts: number[];
+    correctIds: string[];
+    /** Players who answered wrong or not at all. */
+    wrongIds: string[];
+    /** Score change for each player on this question. */
+    deltas: Record<string, number>;
+    /** First player to answer correctly in act 3. */
+    firstCorrectId: string | null;
+    /** Tower toppled by the first correct answerer in act 3. */
+    targetedId: string | null;
+  } | null;
+  /** Player picking a tower to topple during the target stage. */
+  targetPickerId: string | null;
+  winnerIds: string[];
+}
+
+export * from './i18n.js';
+export * from './paranormal.js';
+export * from './doodle.js';
+
+export interface RoomState {
+  code: string;
+  players: Player[];
+  phase: 'lobby' | 'playing';
+  /** Language for the TV, phones, and question text. Changed from the lobby only. */
+  language: Language;
+  selectedGameId: string | null;
+  /** Live Trivia Royale state while that game runs; null otherwise. */
+  game: TriviaRoyaleView | null;
+  /** Public Paranormal Village state while that game runs; null otherwise. */
+  paranormal: ParanormalView | null;
+  /** Lobby role setup for Paranormal Village. Werewolves and Simple Villagers fill the other seats. */
+  paranormalSpecials: ParanormalRole[];
+  /** Live Doodle Duel state while that game runs; null otherwise. */
+  doodle: DoodleDuelView | null;
+}
+
+export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
+
+export interface ClientToServerEvents {
+  'tv:create-room': (ack: (result: Result<RoomState>) => void) => void;
+  'tv:select-game': (gameId: string) => void;
+  'tv:set-language': (language: Language, ack: (result: Result<null>) => void) => void;
+  'tv:start-game': () => void;
+  'tv:back-to-lobby': () => void;
+  'player:join': (
+    payload: { roomCode: string; name: string },
+    ack: (result: Result<{ playerId: string; state: RoomState }>) => void,
+  ) => void;
+  'player:answer': (payload: { choice: number }, ack: (result: Result<null>) => void) => void;
+  'player:vote': (payload: { index: number }, ack: (result: Result<null>) => void) => void;
+  'player:bet': (payload: { amount: number }, ack: (result: Result<null>) => void) => void;
+  'player:target': (payload: { playerId: string }, ack: (result: Result<null>) => void) => void;
+  'tv:set-paranormal-specials': (specials: ParanormalRole[], ack: (result: Result<null>) => void) => void;
+  'player:paranormal': (action: ParanormalAction, ack: (result: Result<null>) => void) => void;
+  'player:doodle': (action: DoodleAction, ack: (result: Result<null>) => void) => void;
+}
+
+export interface ServerToClientEvents {
+  'room:state': (state: RoomState) => void;
+  'room:closed': (reason: string) => void;
+  /** Secret Paranormal Village state, sent only to the player it belongs to. */
+  'paranormal:private': (view: ParanormalPrivateView) => void;
+  /** Secret Doodle Duel state, sent only to the player it belongs to. */
+  'doodle:private': (view: DoodlePrivateView) => void;
+}
