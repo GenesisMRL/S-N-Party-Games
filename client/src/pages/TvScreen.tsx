@@ -24,6 +24,7 @@ export function TvScreen() {
   const [error, setError] = useState<string | null>(null);
   const [teamName, setTeamName] = useState('');
   const [setupError, setSetupError] = useState<string | null>(null);
+  const [connected, setConnected] = useState(socket.connected);
 
   const createRoom = useCallback(() => {
     setError(null);
@@ -34,7 +35,19 @@ export function TvScreen() {
   }, []);
 
   useEffect(() => {
+    let connectedOnce = false;
     const onState = (state: RoomState) => setRoom(state);
+    const onConnect = () => {
+      setConnected(true);
+      if (!connectedOnce) {
+        connectedOnce = true;
+        createRoom();
+      } else if (!socket.recovered) {
+        setRoom(null);
+        setError(t('en', 'hostConnectionExpired'));
+      }
+    };
+    const onDisconnect = () => setConnected(false);
     const onClosed = (reason: string) => {
       setRoom(null);
       setError(reason);
@@ -42,24 +55,33 @@ export function TvScreen() {
 
     socket.on('room:state', onState);
     socket.on('room:closed', onClosed);
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
     socket.connect();
-    socket.once('connect', createRoom);
-    if (socket.connected) createRoom();
+    if (socket.connected) onConnect();
 
-    fetch('/api/network')
-      .then((res) => res.json())
-      .then((body: { ip: string }) => setNetwork(body.ip))
-      .catch(() => setNetwork(window.location.hostname));
+    if (['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) {
+      fetch('/api/network')
+        .then((res) => {
+          if (!res.ok) throw new Error('Network address unavailable');
+          return res.json();
+        })
+        .then((body: { ip: string }) => setNetwork(body.ip))
+        .catch(() => setNetwork(window.location.hostname));
+    } else {
+      setNetwork(window.location.hostname);
+    }
 
     return () => {
       socket.off('room:state', onState);
       socket.off('room:closed', onClosed);
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
       socket.disconnect();
     };
   }, [createRoom]);
 
-  // Phones must reach the server over the LAN, so the QR code uses the machine's LAN address
-  // rather than whatever host the TV browser happens to be using.
+  // Only localhost needs replacing; public and LAN hosts already point at the client.
   const port = window.location.port ? `:${window.location.port}` : '';
   const joinUrl = room && network ? `${window.location.protocol}//${network}${port}/join/${room.code}` : null;
 
@@ -105,6 +127,7 @@ export function TvScreen() {
   if (room.phase === 'playing') {
     return (
       <main className="tv">
+        {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
         {room.paranormal ? (
           <ParanormalTv view={room.paranormal} players={room.players} language={lang} />
         ) : room.game ? (
@@ -129,6 +152,7 @@ export function TvScreen() {
 
   return (
     <main className="tv lobby">
+      {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
       <section className="join-panel">
         <p className="eyebrow">{t(lang, 'joinAt')}</p>
         {qrDataUrl ? (

@@ -1,4 +1,4 @@
-import type { TriviaAct, TriviaRoyaleView, TriviaStage } from '@sn-party-games/shared';
+import type { TriviaAct, TriviaRoyaleView, TriviaStage } from '../shared.js';
 import { shuffle } from './random.js';
 import { buildTriviaBank, type TriviaLanguage, type TriviaQuestion } from './trivia-questions.js';
 

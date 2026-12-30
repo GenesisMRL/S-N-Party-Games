@@ -6,7 +6,7 @@ import {
   type ParanormalRole,
   type RoomState,
   type Player,
-} from '@sn-party-games/shared';
+} from './shared.js';
 import type { TriviaRoyale } from './games/trivia-royale.js';
 import { PARANORMAL_DEFAULT_SPECIALS, type ParanormalVillage } from './games/paranormal-village.js';
 import type { DoodleDuel } from './games/doodle-duel.js';

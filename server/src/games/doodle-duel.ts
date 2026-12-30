@@ -8,7 +8,7 @@ import {
   type DoodleStroke,
   type DoodleWinner,
   type Language,
-} from '@sn-party-games/shared';
+} from '../shared.js';
 import { shuffle } from './random.js';
 import { DOODLE_WORDS } from './doodle-words.js';
 

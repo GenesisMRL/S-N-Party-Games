@@ -1,0 +1,23 @@
+[build]
+  command = "npm ci && npm run build"
+  publish = "client/dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+  NPM_FLAGS = "--dry-run"
+
+[server]
+  path = ["/api/*", "/socket.io/*"]
+
+[server.scale]
+  max = 1
+
+[[redirects]]
+  from = "/tv"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/join/*"
+  to = "/index.html"
+  status = 200

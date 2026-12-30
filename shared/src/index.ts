@@ -170,6 +170,7 @@ export interface ClientToServerEvents {
 }
 
 export interface ServerToClientEvents {
+  'session:heartbeat': () => void;
   'room:state': (state: RoomState) => void;
   'room:closed': (reason: string) => void;
   /** Secret Paranormal Village state, sent only to the player it belongs to. */

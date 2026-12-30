@@ -1,4 +1,4 @@
-import type { Language } from '@sn-party-games/shared';
+import type { Language } from '../shared.js';
 
 /** Words players draw and guess, per language. Kept short and drawable. */
 export const DOODLE_WORDS: Record<Language, string[]> = {

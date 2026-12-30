@@ -11,7 +11,7 @@ A multiplayer browser party game. The TV shows the game, and phones join through
 ## Getting started
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -19,7 +19,19 @@ npm run dev
 - Scan the QR code with a phone on the same Wi-Fi network. The phone opens the controller page and asks for a name.
 - Pick a game on the TV and press start once the player count is in range.
 
-The TV builds the join link from its LAN IP, so phones cannot use `localhost`. If the QR code points at the wrong address, check that the TV and phones share a network.
+When opened on `localhost`, the TV uses the server's LAN address for the join link. Otherwise it uses the address shown in the TV browser. If a local QR code points at the wrong address, check that the TV and phones share a network.
+
+## Deploying to Netlify
+
+1. Import the repository as a new Netlify project on a Free plan. Leave the base and package directories at the repository root; the server entry must be discovered at `netlify/server/index.mts`, not inside the client workspace.
+2. Deploy using the settings in `netlify.toml`: Node 24, `npm ci && npm run build`, and `client/dist`. The configuration skips Netlify's automatic npm installation and performs a clean install during the build because this repository contains tracked, platform-specific dependencies. Netlify builds the React app and deploys the Socket.IO server using [Netlify Server](https://docs.netlify.com/build/server/).
+3. Open the deployed site on the TV. Phones can join using its public QR code; they do not have to be on the same Wi-Fi.
+
+Netlify Server is in early access and consumes Free-plan credits while running. The Free plan pauses projects when credits are exhausted; consult [Netlify's current limits and pricing](https://docs.netlify.com/build/server/). This configuration limits the server to one instance because rooms live in its memory. It is not designed for horizontal scaling.
+
+DeadShift scores use a site-wide [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/) store and persist across deploys. Deploy previews and production share that leaderboard; use a separate Netlify project for isolated testing. No storage credentials are needed on Netlify.
+
+Netlify closes WebSocket connections after 30 minutes on the Free plan. The app attempts to recover rooms after a brief interruption, with a 45-second grace period; games continue running during that time. A longer interruption, server restart, or new deploy still ends or removes affected sessions. Netlify also replaces active instances periodically. Recovery is best effort, not a way to restore a room after a server restart.
 
 ## Scripts
 
@@ -83,11 +95,11 @@ Kills pay the player who made them (including kills by their sentries). The phon
 
 Clearing a wave starts a 30-second break. Downed players return at the start of the break with a basic pistol, losing purchased weapons, weapon upgrades and armor; their money and unused supplies are retained. The run ends when no connected player remains alive. The leaderboard ranks teams by rounds survived, then kills, and stores the team name, map, rounds and kills.
 
-The server writes the top 100 runs to `server/data/deadshift-leaderboard.json` (ignored by Git). Set `DEADSHIFT_LEADERBOARD_PATH` to an absolute path to store it elsewhere; ensure its directory is writable. Save/load failures are shown in-game and logged by the server. Abandoning a run with the TV's back-to-lobby button does not record a score.
+Locally, the server writes the top 100 runs to `server/data/deadshift-leaderboard.json` (ignored by Git). Set `DEADSHIFT_LEADERBOARD_PATH` to an absolute path to store it elsewhere; ensure its directory is writable. Netlify uses Blobs instead. Save/load failures are shown in-game and logged by the server. Abandoning a run with the TV's back-to-lobby button does not record a score.
 
 Game logic is in [server/src/games/deadshift.ts](server/src/games/deadshift.ts); map definitions and balancing values are in [shared/src/deadshift.ts](shared/src/deadshift.ts). The initial map has purchasable connected sections. To add maps, define their sections, adjacency, starting section and spawn point there and wire a selection into the lobby. Run focused tests with `node --import tsx --test server/test/deadshift.test.ts`.
 
 ## Known limitations
 
 - Rooms are held in memory and are lost when the server restarts.
-- There is no reconnection handling. A phone that drops off the network leaves the room, and a TV that reloads closes its room.
+- Temporary disconnects can recover for up to 45 seconds. A phone that stays disconnected leaves the room; a TV that reloads or stays disconnected closes it.

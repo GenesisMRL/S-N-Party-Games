@@ -11,7 +11,7 @@ import {
   type ParanormalStage,
   type ParanormalView,
   type ParanormalWinner,
-} from '@sn-party-games/shared';
+} from '../shared.js';
 import { shuffle } from './random.js';
 
 export const ROLES_MS = 40_000;

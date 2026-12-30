@@ -20,9 +20,23 @@ export function Controller() {
   const [doodleSecret, setDoodleSecret] = useState<DoodlePrivateView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [closedReason, setClosedReason] = useState<string | null>(null);
+  const [connected, setConnected] = useState(socket.connected);
 
   useEffect(() => {
+    let connectedOnce = false;
     const onState = (state: RoomState) => setRoom(state);
+    const onConnect = () => {
+      setConnected(true);
+      if (connectedOnce && !socket.recovered) {
+        setPlayerId(null);
+        setRoom(null);
+        setSecret(null);
+        setDoodleSecret(null);
+        setError(t('en', 'connectionExpired'));
+      }
+      connectedOnce = true;
+    };
+    const onDisconnect = () => setConnected(false);
     const onSecret = (view: ParanormalPrivateView) => setSecret(view);
     const onDoodleSecret = (view: DoodlePrivateView) => setDoodleSecret(view);
     const onClosed = (reason: string) => {
@@ -37,13 +51,18 @@ export function Controller() {
     socket.on('paranormal:private', onSecret);
     socket.on('doodle:private', onDoodleSecret);
     socket.on('room:closed', onClosed);
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
     socket.connect();
+    if (socket.connected) onConnect();
 
     return () => {
       socket.off('room:state', onState);
       socket.off('paranormal:private', onSecret);
       socket.off('doodle:private', onDoodleSecret);
       socket.off('room:closed', onClosed);
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
       socket.disconnect();
     };
   }, []);
@@ -144,13 +163,17 @@ export function Controller() {
   }
 
   if (room.phase === 'playing' && room.deadshift) {
-    return <main className="ds-controller-main"><DeadshiftController playerId={playerId} view={room.deadshift} language={lang} /></main>;
+    return <main className="ds-controller-main">
+      {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
+      <DeadshiftController playerId={playerId} view={room.deadshift} language={lang} />
+    </main>;
   }
 
   const selectedGame = GAMES.find((game) => game.id === room.selectedGameId);
 
   return (
     <main className="controller center">
+      {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
       {room.phase === 'playing' ? (
         room.paranormal ? (
           <ParanormalController

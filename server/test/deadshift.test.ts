@@ -77,7 +77,7 @@ test('a cleared wave respawns downed players without their weapons or upgrades a
   game.dispose();
 });
 
-test('a team wipe ends the game and writes its score', () => {
+test('a team wipe ends the game and writes its score', async () => {
   const game = new DeadShift(['p1', 'p2'], 'Fallen', () => {});
   const players = Reflect.get(game, 'players');
   for (const player of players) player.health = 1;
@@ -88,7 +88,8 @@ test('a team wipe ends the game and writes its score', () => {
   );
   game.advance(50);
   assert.equal(game.view().stage, 'finished');
-  assert.equal(readDeadshiftLeaderboard()[0].team, 'Fallen');
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal((await readDeadshiftLeaderboard())[0].team, 'Fallen');
   game.dispose();
 });
 
@@ -117,13 +118,15 @@ test('fast bullets hit enemies along their path', () => {
   game.dispose();
 });
 
-test('leaderboard persists and ranks by rounds then kills; corrupt files are not overwritten', () => {
+test('leaderboard persists and ranks by rounds then kills; corrupt files are not overwritten', async () => {
   writeFileSync(leaderboardPath, '[]');
-  saveDeadshiftScore({ team: 'Alpha', map: 'Quarantine District', rounds: 3, kills: 12 });
-  saveDeadshiftScore({ team: 'Bravo', map: 'Quarantine District', rounds: 3, kills: 15 });
-  saveDeadshiftScore({ team: 'Charlie', map: 'Quarantine District', rounds: 4, kills: 2 });
-  assert.deepEqual(readDeadshiftLeaderboard().map((entry) => entry.team), ['Charlie', 'Bravo', 'Alpha']);
+  await Promise.all([
+    saveDeadshiftScore({ team: 'Alpha', map: 'Quarantine District', rounds: 3, kills: 12 }),
+    saveDeadshiftScore({ team: 'Bravo', map: 'Quarantine District', rounds: 3, kills: 15 }),
+    saveDeadshiftScore({ team: 'Charlie', map: 'Quarantine District', rounds: 4, kills: 2 }),
+  ]);
+  assert.deepEqual((await readDeadshiftLeaderboard()).map((entry) => entry.team), ['Charlie', 'Bravo', 'Alpha']);
   writeFileSync(leaderboardPath, '{invalid');
-  assert.throws(() => saveDeadshiftScore({ team: 'Test', map: 'Map', rounds: 1, kills: 1 }));
+  await assert.rejects(saveDeadshiftScore({ team: 'Test', map: 'Map', rounds: 1, kills: 1 }));
   assert.equal(readFileSync(leaderboardPath, 'utf8'), '{invalid');
 });

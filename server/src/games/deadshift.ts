@@ -2,7 +2,7 @@ import {
   DEADSHIFT_COSTS, DEADSHIFT_MAPS, DEADSHIFT_MAX_UPGRADE, DEADSHIFT_WEAPONS,
   type DeadshiftAction, type DeadshiftEnemyType, type DeadshiftInput, type DeadshiftLeaderboardEntry,
   type DeadshiftMap, type DeadshiftPlayer, type DeadshiftUpgrade, type DeadshiftView, type DeadshiftWeapon,
-} from '@sn-party-games/shared';
+} from '../shared.js';
 import { readDeadshiftLeaderboard, saveDeadshiftScore } from './deadshift-leaderboard.js';
 
 const BREAK_MS = 30_000;
@@ -60,6 +60,7 @@ export class DeadShift {
   private nextSpawn = 0;
   private nextId = 1;
   private timer: NodeJS.Timeout | null = null;
+  private disposed = false;
   private leaderboard: DeadshiftLeaderboardEntry[] = [];
   private leaderboardError: string | null = null;
 
@@ -79,12 +80,16 @@ export class DeadShift {
       grenades: 1, medkits: 1, upgrades: freshUpgrades(),
       input: { moveX: 0, moveY: 0, aimX: 0, aimY: 0 }, lastInput: 0, nextShot: 0, reloadUntil: 0,
     }));
-    try {
-      this.leaderboard = readDeadshiftLeaderboard();
-    } catch (error) {
+    void readDeadshiftLeaderboard().then((entries) => {
+      if (this.disposed || this.stage === 'finished') return;
+      this.leaderboard = entries;
+      this.onChange();
+    }).catch((error: unknown) => {
       console.error('DeadShift leaderboard could not be read:', error);
+      if (this.disposed || this.stage === 'finished') return;
       this.leaderboardError = 'Leaderboard could not be loaded or saved. Check the server logs.';
-    }
+      this.onChange();
+    });
     this.prepareWave();
   }
 
@@ -101,6 +106,7 @@ export class DeadShift {
   dispose(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.disposed = true;
   }
 
   setInput(id: string, input: DeadshiftInput): void {
@@ -411,13 +417,16 @@ export class DeadShift {
   private finish(): void {
     if (this.stage === 'finished') return;
     this.stage = 'finished';
-    this.dispose();
-    try {
-      this.leaderboard = saveDeadshiftScore({ team: this.team, map: this.map.name, rounds: this.roundsSurvived, kills: this.kills });
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    void saveDeadshiftScore({ team: this.team, map: this.map.name, rounds: this.roundsSurvived, kills: this.kills }).then((entries) => {
+      this.leaderboard = entries;
       this.leaderboardError = null;
-    } catch (error) {
+      if (!this.disposed) this.onChange();
+    }).catch((error: unknown) => {
       console.error('DeadShift score could not be saved:', error);
       this.leaderboardError = 'Score could not be saved. Check the server logs.';
-    }
+      if (!this.disposed) this.onChange();
+    });
   }
 }
