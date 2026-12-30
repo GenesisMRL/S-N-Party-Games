@@ -101,6 +101,24 @@ Locally, the server writes the top 100 runs to `server/data/deadshift-leaderboar
 
 Game logic is in [server/src/games/deadshift.ts](server/src/games/deadshift.ts); map definitions and balancing values are in [shared/src/deadshift.ts](shared/src/deadshift.ts). The initial map has purchasable connected sections. To add maps, define their sections, adjacency, starting section and spawn point there and wire a selection into the lobby. Run focused tests with `node --import tsx --test server/test/deadshift.test.ts`.
 
+### Tower Blasters
+
+Two to twenty players battle on a randomly generated, destructible landscape. The TV host selects free-for-all or 2–4 teams; in team mode every player picks a team on their phone and each team needs at least one player. Turns alternate between teams where possible.
+
+The active player has 10 seconds to move, jump, aim and fire one shot. Firing ends the turn after the projectile and falling players settle; running out of time skips the shot. Explosions damage players and terrain, cause knockback and can send players falling. Friendly fire is enabled. The last surviving player or team wins; if nobody survives, the game is a draw.
+
+Collect coins by moving over them; eliminating an opponent awards 30 coins. Wallets are personal in free-for-all and shared by teammates in team mode. Every wallet starts with 30 coins. All surviving players can use their phones to shop at any time: grenades and heavy shells add single-use ammunition, while health kits and shields apply immediately. The basic launcher has unlimited ammunition.
+
+Game logic is in [server/src/games/tower-blasters.ts](server/src/games/tower-blasters.ts). Run focused tests with `node --import tsx --test server/test/tower-blasters*.test.ts`.
+
+### Gunrunners
+
+Two to eight players race three laps around Rustbowl Run. The TV displays a following view for each driver. On phones, hold gas, steer left or right, brake (or hold it to reverse), or hold drift while steering and release it for a boost. Accelerate during the final moment of the countdown for a launch boost; holding it too early causes a spin. Steering is needed to follow bends; driving off the road slows the car, and Recover recenters it with a short penalty.
+
+Collect crates for one power-up at a time: Nitro boosts speed, Rockets chase a racer ahead, Oil leaves a hazard behind, Shields block one hit, and Shockwaves hit nearby racers ahead. Racers further behind have a better chance of offensive items and boosts. Wrecks and other vehicles are obstacles. The track is a lane-based arcade simulation: cars follow the circuit while steering changes their lateral position.
+
+The race ends when everyone finishes or 45 seconds after the first finisher; unfinished or disconnected racers are marked DNF. A five-minute maximum prevents an idle race from running forever. Game logic is in [server/src/games/gunrunners.ts](server/src/games/gunrunners.ts). Run focused tests with `node --import tsx --test server/test/gunrunners.test.ts`.
+
 ## Known limitations
 
 - Rooms are held in memory and are lost when the server restarts.

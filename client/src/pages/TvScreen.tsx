@@ -7,6 +7,9 @@ import {
   LANGUAGES,
   LANGUAGE_LABELS,
   paranormalSetupError,
+  towerSetupValid,
+  TOWER_TEAM_COLORS,
+  type TowerTeamCount,
   t,
   type Language,
   type RoomState,
@@ -16,6 +19,8 @@ import { TriviaRoyaleTv } from '../games/TriviaRoyaleTv';
 import { ParanormalLobbySetup, ParanormalTv } from '../games/ParanormalTv';
 import { DoodleTv } from '../games/DoodleTv';
 import { DeadshiftTv } from '../games/DeadshiftTv';
+import { GunrunnersTv } from '../games/GunrunnersTv';
+import { TowerBlastersTv } from '../games/TowerBlastersTv';
 
 export function TvScreen() {
   const [room, setRoom] = useState<RoomState | null>(null);
@@ -108,12 +113,15 @@ export function TvScreen() {
   const selectedGame = GAMES.find((game) => game.id === room.selectedGameId);
   const isParanormal = selectedGame?.id === 'paranormal-village';
   const isDeadshift = selectedGame?.id === 'deadshift';
+  const isTower = selectedGame?.id === 'tower-blasters';
+  const towerReady = towerSetupValid(room.towerSetup, room.players.map((player) => player.id));
   const canStart =
     !!selectedGame &&
     room.players.length >= selectedGame.minPlayers &&
     room.players.length <= selectedGame.maxPlayers &&
     (!isParanormal || paranormalSetupError(room.players.length, room.paranormalSpecials) === null) &&
-    (!isDeadshift || teamName.trim().length > 0);
+    (!isDeadshift || teamName.trim().length > 0) &&
+    (!isTower || towerReady);
 
   function startGame() {
     setSetupError(null);
@@ -126,7 +134,7 @@ export function TvScreen() {
 
   if (room.phase === 'playing') {
     return (
-      <main className="tv">
+      <main className={room.gunrunners ? 'tv gr-tv-shell' : 'tv'}>
         {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
         {room.paranormal ? (
           <ParanormalTv view={room.paranormal} players={room.players} language={lang} />
@@ -136,6 +144,10 @@ export function TvScreen() {
           <DoodleTv view={room.doodle} players={room.players} language={lang} />
         ) : room.deadshift ? (
           <DeadshiftTv view={room.deadshift} players={room.players} language={lang} />
+        ) : room.gunrunners ? (
+          <GunrunnersTv view={room.gunrunners} language={lang} />
+        ) : room.tower ? (
+          <TowerBlastersTv view={room.tower} language={lang} />
         ) : (
           <div className="tv-center">
             <p className="eyebrow">{t(lang, 'nowPlaying')}</p>
@@ -218,6 +230,30 @@ export function TvScreen() {
             <input className="input" value={teamName} onChange={(event) => setTeamName(event.target.value)} maxLength={DEADSHIFT_TEAM_NAME_LENGTH} placeholder={t(lang, 'dsTeamPlaceholder')} />
           </label>
         )}
+        {isTower && (
+          <section className="tb-lobby">
+            <h3>{t(lang, 'tbMode')}</h3>
+            <div className="tb-mode-options">
+              {([0, 2, 3, 4] as TowerTeamCount[]).map((count) => (
+                <button key={count} type="button" className={`btn ${room.towerSetup.teamCount === count ? 'primary' : ''}`}
+                  aria-pressed={room.towerSetup.teamCount === count}
+                  onClick={() => socket.emit('tv:set-tower-mode', count, (result) => setSetupError(result.ok ? null : result.error))}>
+                  {count === 0 ? t(lang, 'tbFree') : t(lang, 'tbTeams', { count })}
+                </button>
+              ))}
+            </div>
+            {room.towerSetup.teamCount > 0 && <>
+              <p>{t(lang, 'tbChooseTeam')}</p>
+              <ul>{room.players.map((player) => {
+                const team = room.towerSetup.teams[player.id];
+                return <li key={player.id} style={{ color: team === undefined ? undefined : TOWER_TEAM_COLORS[team] }}>
+                  {player.name} · {team === undefined ? '—' : t(lang, 'tbTeam', { number: team + 1 })}
+                </li>;
+              })}</ul>
+              {!towerReady && <p className="error">{t(lang, 'tbTeamsNeeded')}</p>}
+            </>}
+          </section>
+        )}
         {setupError && <p className="error">{setupError}</p>}
         <button type="button" className="btn primary start" disabled={!canStart} onClick={startGame}>
           {selectedGame
@@ -225,6 +261,8 @@ export function TvScreen() {
               ? t(lang, 'startGame', { name: selectedGame.name })
               : isDeadshift && !teamName.trim() && room.players.length >= selectedGame.minPlayers && room.players.length <= selectedGame.maxPlayers
               ? t(lang, 'dsTeamPlaceholder')
+              : isTower && !towerReady && room.players.length >= selectedGame.minPlayers
+              ? t(lang, 'tbTeamsNeeded')
               : t(lang, 'gameNeedsPlayers', { name: selectedGame.name, min: selectedGame.minPlayers, max: selectedGame.maxPlayers })
             : t(lang, 'pickGameToStart')}
         </button>

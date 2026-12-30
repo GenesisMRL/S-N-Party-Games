@@ -2,6 +2,8 @@ import type { Language } from './i18n.js';
 import type { DoodleAction, DoodleDuelView, DoodlePrivateView } from './doodle.js';
 import type { ParanormalAction, ParanormalPrivateView, ParanormalRole, ParanormalView } from './paranormal.js';
 import type { DeadshiftAction, DeadshiftInput, DeadshiftView } from './deadshift.js';
+import type { GunrunnersInput, GunrunnersView } from './gunrunners.js';
+import type { TowerInput, TowerSetup, TowerShopItem, TowerTeamCount, TowerView } from './tower-blasters.js';
 
 export const ROOM_CODE_LENGTH = 4;
 export const MAX_NAME_LENGTH = 16;
@@ -38,6 +40,20 @@ export const GAMES: GameInfo[] = [
     description: 'Fight together through endless waves of the undead.',
     minPlayers: 2,
     maxPlayers: 8,
+  },
+  {
+    id: 'gunrunners',
+    name: 'Gunrunners',
+    description: 'Race through the wasteland and fight for the finish.',
+    minPlayers: 2,
+    maxPlayers: 8,
+  },
+  {
+    id: 'tower-blasters',
+    name: 'Tower Blasters',
+    description: 'Take turns blasting rivals across a destructible battlefield.',
+    minPlayers: 2,
+    maxPlayers: 20,
   },
   {
     id: 'reaction-race',
@@ -127,6 +143,8 @@ export * from './i18n.js';
 export * from './paranormal.js';
 export * from './doodle.js';
 export * from './deadshift.js';
+export * from './gunrunners.js';
+export * from './tower-blasters.js';
 
 export interface RoomState {
   code: string;
@@ -145,6 +163,9 @@ export interface RoomState {
   doodle: DoodleDuelView | null;
   deadshift: DeadshiftView | null;
   deadshiftTeam: string;
+  gunrunners: GunrunnersView | null;
+  towerSetup: TowerSetup;
+  tower: TowerView | null;
 }
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -169,6 +190,14 @@ export interface ClientToServerEvents {
   'tv:set-deadshift-team': (team: string, ack: (result: Result<null>) => void) => void;
   'player:deadshift-input': (input: DeadshiftInput) => void;
   'player:deadshift': (action: DeadshiftAction, ack: (result: Result<null>) => void) => void;
+  'player:gunrunners-input': (input: GunrunnersInput) => void;
+  'player:gunrunners-action': (action: 'item' | 'recover', ack: (result: Result<null>) => void) => void;
+  'tv:set-tower-mode': (teamCount: TowerTeamCount, ack: (result: Result<null>) => void) => void;
+  'player:tower-team': (team: number, ack: (result: Result<null>) => void) => void;
+  'player:tower-input': (input: TowerInput) => void;
+  'player:tower-fire': (input: TowerInput, ack: (result: Result<null>) => void) => void;
+  'player:tower-jump': (ack: (result: Result<null>) => void) => void;
+  'player:tower-buy': (item: TowerShopItem, ack: (result: Result<null>) => void) => void;
 }
 
 export interface ServerToClientEvents {

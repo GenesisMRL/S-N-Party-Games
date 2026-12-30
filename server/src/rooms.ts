@@ -6,11 +6,14 @@ import {
   type ParanormalRole,
   type RoomState,
   type Player,
+  type TowerSetup,
 } from './shared.js';
 import type { TriviaRoyale } from './games/trivia-royale.js';
 import { PARANORMAL_DEFAULT_SPECIALS, type ParanormalVillage } from './games/paranormal-village.js';
 import type { DoodleDuel } from './games/doodle-duel.js';
 import type { DeadShift } from './games/deadshift.js';
+import type { Gunrunners } from './games/gunrunners.js';
+import type { TowerBlasters } from './games/tower-blasters.js';
 
 // Omits easily confused characters (0/O, 1/I/L) since codes are typed on phones.
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -32,6 +35,9 @@ export interface Room {
   doodle: DoodleDuel | null;
   deadshift: DeadShift | null;
   deadshiftTeam: string;
+  gunrunners: Gunrunners | null;
+  towerSetup: TowerSetup;
+  tower: TowerBlasters | null;
 }
 
 export class RoomStore {
@@ -51,6 +57,9 @@ export class RoomStore {
       doodle: null,
       deadshift: null,
       deadshiftTeam: '',
+      gunrunners: null,
+      towerSetup: { teamCount: 0, teams: {} },
+      tower: null,
     };
     this.rooms.set(room.code, room);
     return room;
@@ -100,6 +109,9 @@ export function toRoomState(room: Room): RoomState {
     doodle: room.doodle?.view() ?? null,
     deadshift: room.deadshift?.view() ?? null,
     deadshiftTeam: room.deadshiftTeam,
+    gunrunners: room.gunrunners?.view() ?? null,
+    towerSetup: { teamCount: room.towerSetup.teamCount, teams: { ...room.towerSetup.teams } },
+    tower: room.tower?.view() ?? null,
   };
 }
 

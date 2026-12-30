@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { GAMES, MAX_NAME_LENGTH, t, type DoodleAction, type DoodlePrivateView, type ParanormalAction, type ParanormalPrivateView, type Result, type RoomState } from '@sn-party-games/shared';
+import { GAMES, MAX_NAME_LENGTH, TOWER_TEAM_COLORS, t, type DoodleAction, type DoodlePrivateView, type ParanormalAction, type ParanormalPrivateView, type Result, type RoomState } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
 import { TriviaRoyaleController, type TriviaAction } from '../games/TriviaRoyaleController';
 import { ParanormalController } from '../games/ParanormalController';
 import { DoodleController } from '../games/DoodleController';
 import { DeadshiftController } from '../games/DeadshiftController';
+import { GunrunnersController } from '../games/GunrunnersController';
+import { TowerBlastersController } from '../games/TowerBlastersController';
 
 const NAME_STORAGE_KEY = 'sn-party-games:player-name';
 
@@ -169,6 +171,20 @@ export function Controller() {
     </main>;
   }
 
+  if (room.phase === 'playing' && room.gunrunners) {
+    return <main className="gr-controller-main">
+      {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
+      <GunrunnersController playerId={playerId} view={room.gunrunners} language={lang} />
+    </main>;
+  }
+
+  if (room.phase === 'playing' && room.tower) {
+    return <main className="tb-controller-main">
+      {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
+      <TowerBlastersController playerId={playerId} view={room.tower} language={lang} />
+    </main>;
+  }
+
   const selectedGame = GAMES.find((game) => game.id === room.selectedGameId);
 
   return (
@@ -213,6 +229,20 @@ export function Controller() {
           <p className="eyebrow">{t(lang, 'youreIn', { name: room.players.find((p) => p.id === playerId)?.name ?? '' })}</p>
           <h1>{selectedGame ? selectedGame.name : t(lang, 'waitingForGame')}</h1>
           <p className="muted">{selectedGame ? selectedGame.description : t(lang, 'hostPicking')}</p>
+          {selectedGame?.id === 'tower-blasters' && room.towerSetup.teamCount > 0 && <>
+            <p>{t(lang, 'tbChooseTeam')}</p>
+            <div className="tb-mode-options">
+              {Array.from({ length: room.towerSetup.teamCount }, (_, team) => (
+                <button key={team} type="button" className={`btn ${room.towerSetup.teams[playerId] === team ? 'primary' : ''}`}
+                  style={{ borderColor: TOWER_TEAM_COLORS[team] }}
+                  aria-pressed={room.towerSetup.teams[playerId] === team}
+                  onClick={() => socket.emit('player:tower-team', team, (result) => setError(result.ok ? null : result.error))}>
+                  {t(lang, 'tbTeam', { number: team + 1 })}
+                </button>
+              ))}
+            </div>
+            {error && <p className="error" role="alert">{error}</p>}
+          </>}
         </>
       )}
 

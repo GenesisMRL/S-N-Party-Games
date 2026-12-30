@@ -11,6 +11,7 @@ import {
   PARANORMAL_SPECIALS,
   SOCKET_IO_PATH,
   paranormalSetupError,
+  towerSetupValid,
   type ClientToServerEvents,
   type ServerToClientEvents,
 } from './shared.js';
@@ -19,6 +20,8 @@ import { TriviaRoyale } from './games/trivia-royale.js';
 import { ParanormalVillage } from './games/paranormal-village.js';
 import { DoodleDuel } from './games/doodle-duel.js';
 import { DeadShift } from './games/deadshift.js';
+import { Gunrunners } from './games/gunrunners.js';
+import { TowerBlasters } from './games/tower-blasters.js';
 
 type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
@@ -85,6 +88,8 @@ function closeRoom(room: Room, reason: string): void {
   room.paranormal?.dispose();
   room.doodle?.dispose();
   room.deadshift?.dispose();
+  room.gunrunners?.dispose();
+  room.tower?.dispose();
   io.to(room.code).emit('room:closed', reason);
   io.socketsLeave(room.code);
   rooms.delete(room.code);
@@ -143,6 +148,7 @@ io.on('connection', (socket: AppSocket) => {
     if (room.players.size < game.minPlayers || room.players.size > game.maxPlayers) return;
     if (game.id === 'paranormal-village' && paranormalSetupError(room.players.size, room.paranormalSpecials)) return;
     if (game.id === 'deadshift' && !room.deadshiftTeam) return;
+    if (game.id === 'tower-blasters' && !towerSetupValid(room.towerSetup, [...room.players.keys()])) return;
     room.phase = 'playing';
     if (game.id === 'trivia-royale') {
       room.trivia = new TriviaRoyale([...room.players.keys()], room.language, () => broadcastState(room));
@@ -166,6 +172,22 @@ io.on('connection', (socket: AppSocket) => {
       });
       room.deadshift.start();
     }
+    if (game.id === 'gunrunners') {
+      room.gunrunners = new Gunrunners([...room.players.values()], () => {
+        const state = toRoomState(room);
+        const destination = state.gunrunners?.stage === 'finished' ? io.to(room.code) : io.volatile.to(room.code);
+        destination.emit('room:state', state);
+      });
+      room.gunrunners.start();
+    }
+    if (game.id === 'tower-blasters') {
+      room.tower = new TowerBlasters([...room.players.values()], room.towerSetup, () => {
+        const state = toRoomState(room);
+        const destination = state.tower?.stage === 'finished' ? io.to(room.code) : io.volatile.to(room.code);
+        destination.emit('room:state', state);
+      });
+      room.tower.start();
+    }
     broadcastGames(room);
   });
 
@@ -180,6 +202,10 @@ io.on('connection', (socket: AppSocket) => {
     room.doodle = null;
     room.deadshift?.dispose();
     room.deadshift = null;
+    room.gunrunners?.dispose();
+    room.gunrunners = null;
+    room.tower?.dispose();
+    room.tower = null;
     room.phase = 'lobby';
     broadcastState(room);
   });
@@ -262,6 +288,63 @@ io.on('connection', (socket: AppSocket) => {
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
+  socket.on('player:gunrunners-input', (input) => {
+    rooms.findJoinedBy(socket.id)?.gunrunners?.setInput(socket.id, input);
+  });
+
+  socket.on('player:gunrunners-action', (action, ack) => {
+    const room = rooms.findJoinedBy(socket.id);
+    if (!room?.gunrunners) return ack({ ok: false, error: 'No Gunrunners race is running.' });
+    const error = room.gunrunners.act(socket.id, action);
+    ack(error ? { ok: false, error } : { ok: true, data: null });
+  });
+
+  socket.on('tv:set-tower-mode', (teamCount, ack) => {
+    const room = rooms.findHostedBy(socket.id);
+    if (!room || room.phase !== 'lobby') return ack({ ok: false, error: 'Mode can only be changed in the lobby.' });
+    if (teamCount !== 0 && teamCount !== 2 && teamCount !== 3 && teamCount !== 4) {
+      return ack({ ok: false, error: 'Invalid team count.' });
+    }
+    if (room.towerSetup.teamCount === teamCount) return ack({ ok: true, data: null });
+    room.towerSetup = { teamCount, teams: {} };
+    broadcastState(room);
+    ack({ ok: true, data: null });
+  });
+
+  socket.on('player:tower-team', (team, ack) => {
+    const room = rooms.findJoinedBy(socket.id);
+    if (!room || room.phase !== 'lobby' || room.selectedGameId !== 'tower-blasters') return ack({ ok: false, error: 'Team selection is unavailable.' });
+    if (!Number.isInteger(team) || team < 0 || team >= room.towerSetup.teamCount) return ack({ ok: false, error: 'Invalid team.' });
+    room.towerSetup.teams[socket.id] = team;
+    broadcastState(room);
+    ack({ ok: true, data: null });
+  });
+
+  socket.on('player:tower-input', (input) => {
+    rooms.findJoinedBy(socket.id)?.tower?.setInput(socket.id, input);
+  });
+
+  socket.on('player:tower-fire', (input, ack) => {
+    const room = rooms.findJoinedBy(socket.id);
+    if (!room?.tower) return ack({ ok: false, error: 'No Tower Blasters game is running.' });
+    const error = room.tower.fire(socket.id, input);
+    ack(error ? { ok: false, error } : { ok: true, data: null });
+  });
+
+  socket.on('player:tower-jump', (ack) => {
+    const room = rooms.findJoinedBy(socket.id);
+    if (!room?.tower) return ack({ ok: false, error: 'No Tower Blasters game is running.' });
+    const error = room.tower.jump(socket.id);
+    ack(error ? { ok: false, error } : { ok: true, data: null });
+  });
+
+  socket.on('player:tower-buy', (item, ack) => {
+    const room = rooms.findJoinedBy(socket.id);
+    if (!room?.tower) return ack({ ok: false, error: 'No Tower Blasters game is running.' });
+    const error = room.tower.buy(socket.id, item);
+    ack(error ? { ok: false, error } : { ok: true, data: null });
+  });
+
   socket.on('player:join', ({ roomCode, name }, ack) => {
     const room = rooms.get(roomCode);
     if (!room) return ack({ ok: false, error: 'Room not found. Check the code on the TV.' });
@@ -291,6 +374,9 @@ io.on('connection', (socket: AppSocket) => {
         joined.paranormal?.removePlayer(socket.id);
         joined.doodle?.removePlayer(socket.id);
         joined.deadshift?.removePlayer(socket.id);
+        joined.gunrunners?.removePlayer(socket.id);
+        joined.tower?.removePlayer(socket.id);
+        delete joined.towerSetup.teams[socket.id];
         broadcastState(joined);
       }
     };
