@@ -5,6 +5,8 @@ import type { DeadshiftAction, DeadshiftInput, DeadshiftView } from './deadshift
 
 export const ROOM_CODE_LENGTH = 4;
 export const MAX_NAME_LENGTH = 16;
+// Netlify's /socket.io/* route needs a non-empty path segment.
+export const SOCKET_IO_PATH = '/socket.io/connect';
 
 export interface GameInfo {
   id: string;

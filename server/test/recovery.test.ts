@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { io as connect } from 'socket.io-client';
 import { httpServer } from '../src/app.js';
+import { SOCKET_IO_PATH } from '../src/shared.js';
 
 test('the TV and a player recover their room after temporary transport interruptions', async () => {
   httpServer.listen(0, '127.0.0.1');
@@ -10,9 +11,9 @@ test('the TV and a player recover their room after temporary transport interrupt
   const address = httpServer.address();
   if (!address || typeof address === 'string') throw new Error('No test port');
   const url = `http://127.0.0.1:${address.port}`;
-  const tv = connect(url, { transports: ['websocket'] });
-  const player = connect(url, { transports: ['websocket'] });
-  const second = connect(url, { transports: ['websocket'] });
+  const tv = connect(url, { path: SOCKET_IO_PATH });
+  const player = connect(url, { path: SOCKET_IO_PATH, transports: ['websocket'] });
+  const second = connect(url, { path: SOCKET_IO_PATH, transports: ['polling'] });
   try {
     await Promise.all([once(tv, 'connect'), once(player, 'connect'), once(second, 'connect')]);
     const stateReceived = once(tv, 'room:state');

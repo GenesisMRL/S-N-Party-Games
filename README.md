@@ -27,6 +27,8 @@ When opened on `localhost`, the TV uses the server's LAN address for the join li
 2. Deploy using the settings in `netlify.toml`: Node 24, `npm ci && npm run build`, and `client/dist`. The configuration skips Netlify's automatic npm installation and performs a clean install during the build because this repository contains tracked, platform-specific dependencies. Netlify builds the React app and deploys the Socket.IO server using [Netlify Server](https://docs.netlify.com/build/server/).
 3. Open the deployed site on the TV. Phones can join using its public QR code; they do not have to be on the same Wi-Fi.
 
+The `/api/network` endpoint may return `localhost` on Netlify; public join links use the TV browser's address instead. Socket.IO uses `/socket.io/connect` so Netlify routes its requests to the server.
+
 Netlify Server is in early access and consumes Free-plan credits while running. The Free plan pauses projects when credits are exhausted; consult [Netlify's current limits and pricing](https://docs.netlify.com/build/server/). This configuration limits the server to one instance because rooms live in its memory. It is not designed for horizontal scaling.
 
 DeadShift scores use a site-wide [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/) store and persist across deploys. Deploy previews and production share that leaderboard; use a separate Netlify project for isolated testing. No storage credentials are needed on Netlify.

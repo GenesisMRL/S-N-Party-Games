@@ -1,2 +1,5 @@
+node_modules/
+.netlify/
+
 /server/data/deadshift-leaderboard.json
 /server/data/deadshift-leaderboard.json.*.tmp

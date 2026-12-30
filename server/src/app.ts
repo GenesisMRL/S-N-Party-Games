@@ -9,6 +9,7 @@ import {
   DEADSHIFT_TEAM_NAME_LENGTH,
   MAX_NAME_LENGTH,
   PARANORMAL_SPECIALS,
+  SOCKET_IO_PATH,
   paranormalSetupError,
   type ClientToServerEvents,
   type ServerToClientEvents,
@@ -52,6 +53,7 @@ export const httpServer = http.createServer(app);
 const RECOVERY_MS = 45_000;
 const recoverableReasons = new Set(['transport error', 'transport close', 'forced close', 'ping timeout']);
 const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
+  path: SOCKET_IO_PATH,
   connectionStateRecovery: { maxDisconnectionDuration: RECOVERY_MS * 2, skipMiddlewares: false },
 });
 const rooms = new RoomStore();
