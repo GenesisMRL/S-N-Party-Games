@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   REACTION_RACE_DISTANCE, localizeServerError, t,
   type Language, type Player, type ReactionRacer, type ReactionRaceView, type ReactionScenario, type TranslationKey,
 } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
 import { Character, characterLook } from './Character';
+import type { RaceFilm, RaceShot } from './reaction-race-film';
 import './reaction-race.css';
 
 const SCENARIOS: Record<ReactionScenario, { title: TranslationKey; waiting: TranslationKey; cue: TranslationKey }> = {
@@ -22,13 +23,69 @@ function racerStatus(racer: ReactionRacer, lang: Language): string {
   return '';
 }
 
-function Scene({ scenario, active }: { scenario: ReactionScenario; active: boolean }) {
+function Cinema({ shot }: { shot: RaceShot }) {
+  const host = useRef<HTMLDivElement>(null);
+  const film = useRef<RaceFilm>(null);
+  const latest = useRef(shot);
+  useLayoutEffect(() => {
+    latest.current = shot;
+    film.current?.setShot(shot);
+  }, [shot]);
+
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    let disposed = false;
+    let requested = false;
+    let mount: typeof import('./reaction-race-film').mountRaceFilm | undefined;
+    let visible = !('IntersectionObserver' in window);
+    const sync = () => {
+      film.current?.setVisible(visible);
+      if (disposed || !visible || document.hidden) return;
+      if (mount) {
+        film.current = mount(element, latest.current, visible);
+        mount = undefined;
+      }
+      if (requested) return;
+      requested = true;
+      void import('./reaction-race-film').then(({ mountRaceFilm }) => {
+        mount = mountRaceFilm;
+        sync();
+      }).catch(() => { /* Keep the DOM scene if the optional chunk cannot load. */ });
+    };
+
+    const observer = 'IntersectionObserver' in window ? new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+    }) : null;
+    observer?.observe(element);
+    document.addEventListener('visibilitychange', sync);
+    sync();
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', sync);
+      film.current?.dispose();
+      film.current = null;
+    };
+  }, []);
+
+  return <div className="rr-cinema" ref={host} />;
+}
+
+function Scene({ shot }: { shot: RaceShot }) {
+  const { scenario, stage } = shot;
+  const active = stage === 'signal';
+  const held = stage === 'finished' || stage === 'result';
   return <div className={`rr-scene rr-scene--${scenario} ${active ? 'active' : ''}`} aria-hidden="true">
-    <div className="rr-scene-road"><div className="rr-scene-lines" /><div className="rr-scene-car"><Car color="#f36a43" /></div></div>
-    {scenario === 'start' && <div className="rr-lights">{Array.from({ length: 5 }, (_, i) => <i key={i} />)}</div>}
-    {scenario === 'brake' && <div className="rr-sign rr-turn">↱</div>}
-    {scenario === 'shift' && <div className="rr-shift">4 <span>→</span> 5</div>}
-    {scenario === 'dodge' && <svg className="rr-hazard" viewBox="0 0 140 70">
+    <Cinema shot={shot} />
+    <div key={shot.round} className={`rr-scene-road ${held ? 'rr-scene-held' : ''}`}>
+      <div className="rr-scene-lines" /><div className="rr-scene-car"><Car color="#f36a43" /></div>
+    </div>
+    {scenario === 'start' && <div className="rr-cue-mark rr-lights">{Array.from({ length: 5 }, (_, i) => <i key={i} />)}</div>}
+    {scenario === 'brake' && <div className="rr-cue-mark rr-sign">↱</div>}
+    {scenario === 'shift' && <div className="rr-cue-mark rr-shift">4 <span>→</span> 5</div>}
+    {scenario === 'dodge' && <svg className="rr-cue-mark rr-hazard" viewBox="0 0 140 70">
       <path d="M0 56h140" stroke="#adb9b3" strokeWidth="3" strokeDasharray="12 7" />
       <path d="M47 48l6-14 17-5 17 7 11 12v5H47z" fill="#a84935" stroke="#f6c68b" strokeWidth="2" />
       <path d="M60 31l5 8 8-7 6 8" fill="none" stroke="#252f36" strokeWidth="3" />
@@ -60,7 +117,7 @@ export function ReactionRaceTv({ view, players, language: lang, paused }: { view
   return <div className={`rr-tv ${paused ? 'rr-paused' : ''}`}>
     <header className="rr-header"><strong>REACTION RACE</strong><span>{t(lang, 'rrRound', { round: view.round })} · {t(lang, scenario.title)}</span></header>
     <section className={`rr-banner ${view.stage === 'signal' ? 'signal' : ''}`} aria-live="polite">
-      <Scene key={view.round} scenario={view.scenario} active={view.stage === 'signal'} />
+      <Scene shot={{ round: view.round, scenario: view.scenario, stage: view.stage, paused }} />
       <h1>{heading}</h1>
     </section>
     <div className="rr-track" style={{ gridTemplateRows: `repeat(${view.racers.length}, minmax(0, 1fr))` }}>

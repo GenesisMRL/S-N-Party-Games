@@ -5,7 +5,23 @@
 .tb-tv { padding: .8rem; }
 .tb-tv header, .tb-controller header { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
 .tb-tv header strong, .tb-controller header strong { color: var(--accent); letter-spacing: .1em; }
-.tb-tv canvas { display: block; width: 100%; max-height: 72dvh; object-fit: contain; margin: .5rem auto; }
+.tb-battlefield {
+  position: relative; isolation: isolate; overflow: hidden;
+  width: min(100%, 138dvh); aspect-ratio: 20 / 9; margin: .5rem auto;
+  border: 1px solid #76938a; border-radius: 10px;
+  background: url('/games/tower-horizon.svg') center / 100% 100%,
+    linear-gradient(165deg, #56869a, #c0b891 61%, #608d82 62%, #335768);
+}
+:root[data-theme='night'] .tb-battlefield {
+  background-image: linear-gradient(#122b5933, #111b3d58), url('/games/tower-horizon.svg'), linear-gradient(165deg, #172b4a, #567484 61%, #253b52);
+}
+.tb-tv .tb-battlefield canvas { position: absolute; inset: 0; width: 100%; height: 100%; box-shadow: none; outline: none; border-radius: 0; }
+.tb-relief { visibility: hidden; }
+.tb-relief-ready .tb-relief { visibility: visible; }
+.tv.tv-playing .tb-tv { background: var(--grain), linear-gradient(155deg, #2d4344, #1d2b37); color: #f6ecd7; border-color: #749187; }
+.tv.tv-playing .tb-tv header { color: #f6ecd7; background: linear-gradient(90deg, #354f4e, #273741); border-color: #749187; }
+.tv.tv-playing .tb-tv :is(header strong, h2) { color: #f7d49e; }
+.tv.tv-playing .tb-roster span { background: #29404a; }
 .tb-tv h2 { text-align: center; color: var(--accent); }
 .tb-roster { display: flex; flex-wrap: wrap; gap: .4rem; }
 .tb-roster span { border-left: 4px solid; padding: .35rem .65rem; background: var(--panel-raised); font-size: .8rem; border-radius: 6px; }

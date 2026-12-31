@@ -21,7 +21,7 @@ export function DeadshiftTv({ view, players, language: lang, theme }: { view: De
         <span>{view.stage === 'break' ? t(lang, 'dsBreak', { seconds: Math.ceil(view.breakMs / 1000) }) : t(lang, 'dsRound', { round: view.round })}</span>
         <span>{t(lang, 'dsKilled', { kills: view.kills })}</span>
       </header>
-      {view.stage !== 'finished' && <DeadshiftArena view={view} players={players} theme={theme} />}
+      {view.stage !== 'finished' && <DeadshiftArena view={view} players={players} theme={theme} language={lang} />}
       <div className="ds-tv-players">
         {view.players.filter((p) => p.connected).map((player) => {
           const member = players.find((p) => p.id === player.id);

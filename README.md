@@ -46,6 +46,23 @@ Netlify closes WebSocket connections after 30 minutes on the Free plan. The app 
 | `npm start` | Run the server, serving the built client |
 | `npm run typecheck` | Type-check the server and client |
 
+## Cinematic art roadmap
+
+The cinematic passes cover the island landing/TV lobby and all seven games. The island scene is original procedural geometry with day/night lighting and moving water. Hosting, joining, and scanning a QR code do not depend on WebGL.
+
+| Screen or game | Art to produce | Animation and readability to verify |
+| --- | --- | --- |
+| Island hub and TV lobby | Coastal terrain, palms, lighthouse, water and day/night lighting; replace the remaining legacy game cards with key art from each game as it ships | Subtle camera drift and water motion behind the menus; host and join actions, both QR codes, and game selection must stay readable |
+| Reaction Race | Original open-wheel cars, cockpit detail, floodlit circuit and distinct trackside props | Launch, braking, shifting and dodging; the reaction signal must never wait for the renderer or an animation |
+| Trivia Royale | Original 3D broadcast set with phase-specific cards, wager chips and tower props; podium standings and segmented score towers | Phase and reveal cues, score deltas, and tower impacts; rules, questions, answers and clocks stay in HTML over a static set when WebGL is unavailable |
+| Paranormal Village | Instanced timber cottages, lanterns, a misty village square, illustrated key art and seeded period portraits | Dusk, moonlight, dawn and public loss cues; night steps share one look and the scene never consumes private roles or targets |
+| Doodle Duel | Procedural wood, pencils, coffee and stamp in a 3D TV desk; illustrated fallback and a separate, flat SVG drawing surface | New paper, correct-guess and vote reveals use the frame and sidebar without animating over live ink; phones don't render the 3D desk |
+| DeadShift | Weathered quarantine blocks, locked gates, industrial buildings, armored survivors and three monster silhouettes | Walking, reload poses, tracers, and grenade shockwaves; live tactical-map fallback keeps the match visible without WebGL |
+| Gunrunners | Canyon circuit, original armored buggies, scrap signs, wrecks and pickup crates | Wheel spin, suspension, drift dust and boost exhaust; one WebGL renderer serves all driver views, with the original 2D views as fallback |
+| Tower Blasters | Layered rock relief cut from the live terrain, armored figures, shields, and coin models | Shot trails, impact rings, and debris follow server state; the 2D battlefield remains available without WebGL |
+
+For each pass, stage the assets and cue animations against the existing game rules. Keep renderers lazy-loaded on display routes, reuse materials and geometry, default phones to lightweight controls, and provide reduced-motion and non-WebGL fallbacks for new scenes. Verify at 1080p TV and portrait/landscape phone sizes, including maximum player counts and repeated game-to-lobby transitions. Performance targets for the production passes: a 30 fps floor on a representative low-end TV browser and no measurable delay to controller inputs or cue visibility from rendering.
+
 ## Adding a mini-game
 
 Games are listed in `GAMES` in [shared/src/index.ts](shared/src/index.ts). A game with no implementation shows a placeholder when started.
@@ -95,7 +112,7 @@ Timers are the engine's defaults, not from the spec: 30s per turn, 60s discussio
 
 ### DeadShift
 
-Two to eight players fight endless, increasingly difficult waves in a Three.js 3D arena on the TV. Quarantine District has lit intersections, service alleys, and industrial buildings along the perimeter. The host enters a team name in the lobby. On each phone, drag the left stick to move and the right stick to aim and fire; the top buttons use a grenade or health kit. Weapons reload automatically and have unlimited reserve ammunition. The TV browser needs WebGL.
+Two to eight players fight endless, increasingly difficult waves in Quarantine District. The TV uses a Three.js arena with lit intersections, service alleys, and industrial buildings along the perimeter. If WebGL is unavailable, the TV shows a live tactical map instead. The host enters a team name in the lobby. On each phone, drag the left stick to move and the right stick to aim and fire; the top buttons use a grenade or health kit. Weapons reload automatically and have unlimited reserve ammunition.
 
 Kills pay the player who made them (including kills by their sentries). The phone shop is available throughout the game: buy weapons, grenades, health kits, armor or sentries; upgrade the equipped weapon's damage, fire rate, reload speed or magazine; and purchase adjacent map sections. Sentries are placed at the buyer's current position. Weapon upgrades apply only to that weapon.
 

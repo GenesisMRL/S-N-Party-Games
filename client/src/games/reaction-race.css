@@ -1,20 +1,25 @@
 .rr-tv { padding: .8rem 1rem; border-radius: 12px; }
 .rr-header { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-weight: 700; }
 .rr-header strong { color: var(--accent); letter-spacing: .13em; }
-.rr-banner { display: flex; align-items: center; justify-content: center; gap: 1.5rem; min-height: 100px; text-align: center; }
-.rr-banner h1 { font-size: clamp(1.1rem, 3vw, 2.4rem); margin: 0; }
+.rr-banner { display: flex; align-items: center; gap: clamp(.55rem, 2vw, 1.8rem); padding-block: .5rem; min-height: 100px; }
+.rr-banner h1 { flex: 1; min-width: 0; margin: 0; font-size: clamp(1.1rem, 3vw, 2.4rem); line-height: 1.1; overflow-wrap: anywhere; }
 .rr-banner.signal h1 { color: var(--ok); }
-.rr-scene { display: grid; place-items: center; min-width: 120px; min-height: 74px; }
-.rr-lights { display: flex; gap: 5px; background: #222b35; padding: 9px; border: 3px solid #87909a; border-radius: 8px; }
-.rr-lights i { width: 18px; height: 18px; border-radius: 50%; background: #fa3f39; box-shadow: 0 0 9px #f8544e; }
-.rr-scene.active .rr-lights i { background: #31363a; box-shadow: none; }
-.rr-sign { width: 65px; height: 65px; border: 4px solid white; border-radius: 50%; display: grid; place-items: center; font-size: 3rem; background: #b24435; }
-.rr-scene.active .rr-sign { background: #299465; }
-.rr-shift { font-size: 3.2rem; font-weight: 900; color: var(--text); }
-.rr-shift span { color: var(--accent); }
-.rr-scene.active .rr-shift { color: var(--ok); }
-.rr-hazard { width: 140px; max-width: 22vw; }
-.rr-scene.active .rr-hazard { filter: drop-shadow(0 0 8px #ff6c5e); }
+.rr-scene { position: relative; flex: 0 1 clamp(160px, 46vw, 700px); isolation: isolate; overflow: hidden; min-width: 0; height: clamp(110px, 23dvh, 236px); border-radius: 10px; border: 1px solid #b2a2888c; background: linear-gradient(165deg, #1a2b3c 8%, #746968 48%, #b07f65 59%, #3a4546 60%); color: #fff1d2; }
+.rr-scene::after { content: ''; position: absolute; z-index: 1; inset: 0; pointer-events: none; box-shadow: inset 0 0 30px #120e1355; }
+.rr-cinema, .rr-cinema canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.rr-cinema:not([data-ready]) { visibility: hidden; }
+.rr-cinema[data-ready] + .rr-scene-road { display: none; }
+.rr-cue-mark { position: absolute; z-index: 2; top: .55rem; left: .55rem; background: #151a22f2; border: 1px solid #f4e3bf66; border-radius: 6px; box-shadow: 0 3px 14px #13101366; }
+.rr-lights { display: flex; gap: clamp(3px, .4vw, 7px); padding: .5rem .55rem; }
+.rr-lights i { width: clamp(9px, 1.3vw, 17px); aspect-ratio: 1; border-radius: 50%; background: #ff544b; box-shadow: 0 0 8px #ff4139; }
+.rr-scene.active .rr-lights i { background: #333a42; box-shadow: inset 0 0 0 1px #e1e9ee66; }
+.rr-sign { display: grid; place-items: center; width: clamp(36px, 4vw, 57px); aspect-ratio: 1; font-size: clamp(1.55rem, 3vw, 2.65rem); line-height: 1; }
+.rr-scene.active .rr-sign { background: #9c2a22; border-color: #ffdbad; }
+.rr-shift { font-size: clamp(1.2rem, 2.5vw, 2.2rem); font-weight: 900; line-height: 1.13; padding: .25em .42em; }
+.rr-shift span { color: #e4ad64; }
+.rr-scene.active .rr-shift { color: #d3ff9a; border-color: #b3ea7e; }
+.rr-hazard { width: clamp(68px, 9vw, 116px); }
+.rr-scene.active .rr-hazard { border-color: #ffbd5c; box-shadow: 0 0 12px #fb754b9c; }
 .rr-track { display: grid; height: min(60dvh, 760px); min-height: 260px; gap: 2px; padding: .4rem; border-radius: 10px; background: var(--grain), var(--panel-soft); border: 1px solid var(--border); }
 .rr-lane { display: flex; min-height: 0; gap: .4rem; }
 .rr-lane.disconnected { opacity: .5; }
@@ -35,43 +40,29 @@
 .rr-button:disabled { opacity: .45; cursor: not-allowed; }
 .rr-button:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 3px 0 #273a35; }
 .rr-help { color: var(--muted); max-width: 32rem; font-size: .9rem; }
-.rr-banner { padding-block: .4rem; }
-.rr-scene { position: relative; isolation: isolate; overflow: hidden; width: clamp(220px, 42vw, 680px); height: clamp(120px, 22dvh, 220px); border-radius: 12px; border: 1px solid #9aaca7; background: linear-gradient(#1b3847, #355a62); color: #fff1d2; }
-.rr-scene > :not(.rr-scene-road) { position: relative; align-self: start; margin-top: .55rem; }
-.rr-scene-road { position: absolute; inset: 44% -12% -25%; z-index: -1; overflow: hidden; transform: perspective(105px) rotateX(23deg); background: linear-gradient(#364653, #181f29); border-block: 4px solid #eedcaa85; }
+.rr-scene-road { position: absolute; inset: 50% -12% -25%; overflow: hidden; transform: perspective(105px) rotateX(23deg) rotateZ(-5deg); background: var(--grain), linear-gradient(#4b4b50, #1d232b 66%); border-block: 4px solid #eedcaa85; }
 .rr-scene-lines { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #f8deb4a6 0 28px, transparent 28px 57px) left 48% / 100% 3px no-repeat; animation: rr-road-slide .65s linear infinite; }
 .rr-scene-car { position: absolute; width: 26%; height: 50%; left: 22%; top: 40%; }
-.rr-scene--start .rr-scene-lines, .rr-scene--brake.active .rr-scene-lines { animation-play-state: paused; }
-.rr-scene--start:not(.active) .rr-lights i { animation: rr-lights-on .12s both; }
-.rr-scene--start .rr-lights i:nth-child(2) { animation-delay: .13s; }
-.rr-scene--start .rr-lights i:nth-child(3) { animation-delay: .26s; }
-.rr-scene--start .rr-lights i:nth-child(4) { animation-delay: .39s; }
-.rr-scene--start .rr-lights i:nth-child(5) { animation-delay: .52s; }
+.rr-scene--start .rr-scene-lines, .rr-scene--brake.active .rr-scene-lines, .rr-scene-held .rr-scene-lines { animation-play-state: paused; }
 .rr-scene--start.active .rr-scene-car { animation: rr-launch .7s ease-out both; }
 .rr-scene--brake.active .rr-scene-car { animation: rr-brake .48s ease-out both; }
 .rr-scene--brake.active .rr-scene-car::after { content: ''; position: absolute; inset: 40% auto 20% 5%; width: 12%; background: #ff4940; border-radius: 50%; box-shadow: 0 0 12px 3px #ff5b43; }
-.rr-scene--shift .rr-shift { font-size: clamp(1.4rem, 4vw, 3rem); color: #fff4d8; background: #172936e8; border-radius: .4rem; padding-inline: .5em; }
 .rr-scene--shift.active .rr-scene-lines { animation-duration: .25s; }
-.rr-scene--shift.active .rr-shift { color: #bff4a0; animation: rr-shift-up .32s ease-out; }
-.rr-scene--dodge .rr-hazard { justify-self: end; width: 44%; margin-inline-end: 6%; align-self: center; }
+.rr-scene--shift.active .rr-scene-car { animation: rr-shift-up .42s ease-out both; }
 .rr-scene--dodge.active .rr-scene-car { animation: rr-dodge .53s ease-out both; }
 .rr-cockpit { position: absolute; width: 28%; height: 56%; left: 37%; top: 23%; }
 .rr-driver .player-character { width: 1.1em; height: 1.1em; }
 .rr-paused * { animation-play-state: paused !important; }
 @keyframes rr-road-slide { to { background-position: -57px 48%; } }
-@keyframes rr-lights-on { from { background: #31363a; box-shadow: none; } }
 @keyframes rr-launch { to { transform: translateX(175%); } }
 @keyframes rr-brake { from { transform: translateX(75%); } to { transform: translateX(32%) rotate(-7deg); } }
-@keyframes rr-shift-up { 35% { transform: scale(1.17); } }
+@keyframes rr-shift-up { to { transform: translateX(75%); } }
 @keyframes rr-dodge { 45% { transform: translate(95%, -53%) rotate(-13deg); } to { transform: translate(180%, -18%); } }
 @media (prefers-reduced-motion: reduce) {
   .rr-car-position { transition: none; }
   .rr-scene * { animation: none !important; }
 }
 @media (max-width: 700px) {
-  .rr-banner { gap: .5rem; }
-  .rr-scene { min-width: 80px; }
-  .rr-lights i { width: 10px; height: 10px; }
   .rr-driver { flex-basis: 85px; }
 }
 

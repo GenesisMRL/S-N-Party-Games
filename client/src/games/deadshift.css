@@ -24,6 +24,18 @@
 .ds-tv-header strong { color: var(--accent); letter-spacing: .2em; }
 .ds-tv-header strong span { color: var(--muted); letter-spacing: normal; }
 .ds-arena { display: block; width: min(100%, 1800px); height: auto; max-height: calc(100dvh - 11rem); margin: 0 auto; background: #090b0b; }
+.ds-arena[hidden] { display: none; }
+.ds-tactical p { margin: .4rem 0; text-align: center; }
+.tv-playing:has(.ds-tv) { background: radial-gradient(ellipse at 70% 8%, #425153, #1d272d 53%, #10171e); }
+.tv.tv-playing .ds-tv { color: #edf2eb; background: var(--grain), linear-gradient(155deg, #253239, #172127); border-color: #69817d80; }
+.tv.tv-playing .ds-tv-header { color: #edf2eb; background: linear-gradient(90deg, #334546, #202e34); border-color: #829e8d55; }
+.tv.tv-playing .ds-tv-header strong, .tv.tv-playing .ds-result h1 { color: #ffc088; }
+.tv.tv-playing .ds-tv-header strong span { color: #d3e2d9; }
+.tv.tv-playing .ds-tv-players { justify-content: flex-start; gap: .35rem; padding: .5rem 0 0; }
+.tv.tv-playing .ds-tv-players .character-name { background: #253941; padding: .2rem .48rem; font-size: .88rem; }
+@media (min-width: 701px) {
+  .tv-playing .ds-arena { max-height: calc(100dvh - 16rem); }
+}
 .ds-tv-players span { border-left: 4px solid; padding: .35rem .65rem; background: var(--panel-raised); border-radius: 6px; }
 .ds-result { padding: 1rem; text-align: center; }
 .ds-result h1 { color: var(--accent); text-transform: uppercase; }

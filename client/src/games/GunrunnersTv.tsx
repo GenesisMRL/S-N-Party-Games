@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   GUNRUNNERS_LAP_LENGTH, GUNRUNNERS_ROAD_HALF_WIDTH, gunrunnersTrackBend, t,
   type GunrunnersRacer, type GunrunnersView, type Language, type Player, type RoomTheme,
 } from '@sn-party-games/shared';
 import { Character, characterLook, paintCharacter } from './Character';
+import type { mountWasteland } from './gunrunners-scene';
 import './gunrunners.css';
 
 const WIDTH = 640;
@@ -180,12 +181,12 @@ function drawRace(canvas: HTMLCanvasElement, view: GunrunnersView, racer: Gunrun
   }
 }
 
-function DriverView({ racer, view, language: lang, theme, players }: { racer: GunrunnersRacer; view: GunrunnersView; language: Language; theme: RoomTheme; players: Player[] }) {
+function DriverView({ racer, view, language: lang, theme, players, sceneReady }: { racer: GunrunnersRacer; view: GunrunnersView; language: Language; theme: RoomTheme; players: Player[]; sceneReady: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (canvas.current) drawRace(canvas.current, view, racer, theme, players);
-  }, [view, racer, theme, players]);
-  return <section className="gr-driver">
+    if (!sceneReady && canvas.current) drawRace(canvas.current, view, racer, theme, players);
+  }, [view, racer, theme, players, sceneReady]);
+  return <section className="gr-driver" data-driver={racer.id} aria-label={`${racer.name} race view`}>
     <canvas ref={canvas} width={WIDTH} height={HEIGHT} aria-label={`${racer.name} race view`} />
     <div className="gr-driver-top"><strong className="character-name"><Character player={players.find((player) => player.id === racer.id)} />{racer.name}</strong>
       <span aria-label={t(lang, 'grPosition', { position: racer.position, total: view.racers.length })}>P{racer.position}/{view.racers.length}</span>
@@ -198,20 +199,56 @@ function DriverView({ racer, view, language: lang, theme, players }: { racer: Gu
   </section>;
 }
 
-export function GunrunnersTv({ view, players, language: lang, theme }: { view: GunrunnersView; players: Player[]; language: Language; theme: RoomTheme }) {
+type Props = { view: GunrunnersView; players: Player[]; language: Language; theme: RoomTheme };
+
+function RaceGrid({ view, players, language: lang, theme }: Props) {
+  const grid = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const renderer = useRef<ReturnType<typeof mountWasteland>>(null);
+  const latest = useRef({ view, players, theme });
+  const [sceneReady, setSceneReady] = useState(false);
   const racers = view.racers.filter((racer) => racer.connected);
-  const columns = racers.length <= 4 ? 2 : racers.length <= 6 ? 3 : 4;
+  const columns = racers.length === 1 ? 1 : racers.length <= 4 ? 2 : racers.length <= 6 ? 3 : 4;
+  useEffect(() => {
+    latest.current = { view, players, theme };
+    renderer.current?.draw(view, players, theme);
+  }, [view, players, theme]);
+  useEffect(() => {
+    const element = grid.current;
+    const target = canvas.current;
+    if (!element || !target) return;
+    let active = true;
+    const observer = new MutationObserver(() => setSceneReady(element.hasAttribute('data-scene-ready')));
+    observer.observe(element, { attributeFilter: ['data-scene-ready'] });
+    void import('./gunrunners-scene').then(({ mountWasteland }) => {
+      if (!active) return;
+      renderer.current = mountWasteland(element, target);
+      const state = latest.current;
+      renderer.current?.draw(state.view, state.players, state.theme);
+    }).catch((error: unknown) => console.warn('Gunrunners 3D could not load; using the 2D race views.', error));
+    return () => {
+      active = false;
+      observer.disconnect();
+      renderer.current?.dispose();
+      renderer.current = null;
+    };
+  }, []);
+  return <div ref={grid} className="gr-grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+    <canvas ref={canvas} className="gr-wasteland" aria-hidden="true" />
+    {racers.map((racer) => <DriverView key={racer.id} racer={racer} view={view} language={lang} theme={theme} players={players} sceneReady={sceneReady} />)}
+    {(view.stage === 'countdown' || view.raceMs < 1000) && <div className="gr-countdown" aria-live="polite">
+      {view.stage === 'countdown' ? Math.ceil(view.countdownMs / 1000) : t(lang, 'grGo')}
+    </div>}
+  </div>;
+}
+
+export function GunrunnersTv({ view, players, language: lang, theme }: Props) {
   return <div className="gr-tv">
     <header className="gr-tv-header"><strong>GUNRUNNERS</strong><span>{t(lang, 'grTrack')} · {t(lang, 'grRaceLaps', { total: view.laps })}</span></header>
     {view.stage === 'finished' ? <div className="gr-results">
       <h1>{t(lang, 'grFinished')}</h1>
       <ol>{[...view.racers].sort((a, b) => a.position - b.position).map((racer) =>
         <li key={racer.id}><strong>{racer.name}</strong><span>{racer.dnf ? t(lang, 'grDnf') : `${((racer.finishedAt ?? 0) / 1000).toFixed(2)}s`}</span></li>)}</ol>
-    </div> : <div className="gr-grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-      {racers.map((racer) => <DriverView key={racer.id} racer={racer} view={view} language={lang} theme={theme} players={players} />)}
-      {(view.stage === 'countdown' || view.raceMs < 1000) && <div className="gr-countdown" aria-live="polite">
-        {view.stage === 'countdown' ? Math.ceil(view.countdownMs / 1000) : t(lang, 'grGo')}
-      </div>}
-    </div>}
+    </div> : <RaceGrid view={view} language={lang} theme={theme} players={players} />}
   </div>;
 }

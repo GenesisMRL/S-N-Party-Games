@@ -7,71 +7,131 @@
   gap: 1.25rem;
 }
 
-.pv-bar {
+.tv-playing > .pv.pv-cinematic {
+  --village-gold: #efcb9d;
+  --village-panel: #263445;
+  --village-panel-dark: #192631;
+  --village-border: #b89a786b;
+  color: #fff3e1;
+  background: var(--grain), linear-gradient(151deg, #303949, #202e3a 75%);
+}
+.tv-playing > .pv.pv-cinematic[data-light='night'] {
+  --village-panel: #232f45;
+  --village-panel-dark: #171f33;
+  --village-border: #9cacc070;
+  background: var(--grain), linear-gradient(151deg, #263248, #161f31 75%);
+}
+.pv-village {
+  position: relative;
+  isolation: isolate;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
-  font-size: 1.25rem;
-  color: #aab;
+  gap: .75rem;
+  min-height: clamp(8rem, 27vh, 18rem);
+  padding: clamp(.85rem, 3vw, 2.8rem);
+  overflow: hidden;
+  border: 1px solid var(--village-border);
+  border-block-end: 2px solid #d5a779;
+  border-radius: 12px;
+  background: #232f46;
 }
-
-.tv-playing .pv-bar.pv-night {
-  background: linear-gradient(105deg, #132737 35%, transparent), url('/games/paranormal.svg') right center / auto 180% no-repeat, #202b42;
-  color: #fff8e8;
-  text-shadow: 0 1px 3px #000;
+.pv-village::before, .pv-village::after, .pv-village-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
-
-.pv .timer {
-  font-variant-numeric: tabular-nums;
-  font-size: 2.5rem;
-  font-weight: 700;
-  color: #ff5a6e;
+.pv-village::before {
+  content: '';
+  z-index: -3;
+  background: var(--village-wash, linear-gradient(#79535335, #b6754b22)), url('/games/paranormal.svg') center 53% / cover no-repeat;
 }
+.pv-cinematic[data-light='night'] .pv-village { --village-wash: linear-gradient(#1b2b5b52, #111b4266); }
+.pv-cinematic[data-light='morning'] .pv-village { --village-wash: linear-gradient(#edb18950, #d6aa8533); }
+.pv-village-canvas { z-index: -2; visibility: hidden; }
+.pv-village-canvas[data-ready] { visibility: visible; }
+.pv-village::after {
+  content: '';
+  z-index: -1;
+  background: linear-gradient(90deg, #131c2cf7, #131c2cba 23%, #131c2c10 61%, #111b2d8d);
+}
+.pv-village-heading { max-width: 68%; }
+.pv-village-heading strong {
+  color: var(--village-gold);
+  font-size: clamp(.74rem, 1.2vw, 1.05rem);
+  text-transform: uppercase;
+  letter-spacing: .19em;
+}
+.pv-village-heading h1 {
+  font: 700 clamp(1.6rem, 4vw, 3.75rem)/1.07 Georgia, serif;
+  margin: .28rem 0 0;
+  text-wrap: balance;
+}
+.pv-village .timer { flex: none; }
 
 .pv-status {
   text-align: center;
-  color: var(--muted);
+  color: #e0e5ef;
   margin: 0;
+  font-size: clamp(.95rem, 1.3vw, 1.18rem);
 }
 
 .pv-winner {
   text-align: center;
-  padding: 2rem 1rem;
+  padding: 1rem;
   border-radius: 16px;
-  background: var(--grain), var(--panel-soft);
+  background: var(--grain), var(--village-panel);
+  border: 1px solid var(--village-border);
 }
+.pv-winner h2 { margin: 0; color: var(--village-gold); font: 700 clamp(1.55rem, 3.1vw, 3rem)/1.1 Georgia, serif; }
+.pv-winner p { color: #e0e5ef; margin: .5rem 0 0; }
 
 .pv-announce {
   list-style: none;
   margin: 0;
   padding: 1rem 1.25rem;
   border-radius: 12px;
-  background: var(--panel);
+  background: var(--grain), linear-gradient(115deg, var(--village-panel), var(--village-panel-dark));
+  border: 1px solid var(--village-border);
+  border-inline-start: 4px solid #9faabf;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  font-size: 1.2rem;
+  font-size: clamp(.98rem, 1.35vw, 1.24rem);
 }
+.pv-public-loss {
+  border-inline-start-color: #e6a18a;
+  animation: pv-notice .62s ease-out both;
+}
+@keyframes pv-notice { from { background-color: #76493c; transform: translateY(.3rem); } }
+.pv-cinematic[data-paused='true'] .pv-public-loss { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .pv-public-loss { animation: none; } }
 
 .pv-tally {
   list-style: none;
   margin: 0;
   padding: 0.75rem 1rem;
   border-radius: 12px;
-  background: var(--panel);
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+  background: var(--village-panel-dark);
+  border: 1px solid var(--village-border);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .4rem;
 }
 
 .pv-tally li {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: .4rem;
+  overflow-wrap: anywhere;
 }
 
 .pv-tally-title {
-  color: var(--muted);
+  grid-column: 1 / -1;
+  color: var(--village-gold);
   font-size: 0.9rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -82,35 +142,31 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .55rem;
 }
 
 .pv-card {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.85rem 1rem;
-  border-radius: 12px;
-  background: var(--grain), linear-gradient(145deg, var(--panel-raised), var(--panel-soft));
-  border: 2px solid var(--border);
-  box-shadow: 0 4px 9px var(--shadow);
+  align-items: center;
+  gap: .58rem;
+  padding: .5rem .62rem;
+  border-radius: 9px;
+  background: var(--grain), linear-gradient(145deg, var(--village-panel), var(--village-panel-dark));
+  border: 1px solid var(--village-border);
+  box-shadow: inset 0 1px #e8dee319, 0 4px 8px #11172457;
 }
-
-.pv-card.awaiting {
-  border-color: var(--accent-2);
-}
-
-.pv-card.ready {
-  border-color: var(--ok);
-}
-
-.pv-card.out {
-  opacity: 0.45;
-}
-
-.pv-card small {
-  color: var(--muted);
+.pv-card-caption { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.pv-portrait { flex: none; width: clamp(1.75rem, 3vw, 2.8rem); height: auto; }
+.pv-card.awaiting { border-color: #c49568; }
+.pv-card.ready { border-color: #a3d8b8; }
+.pv-card.out { border-style: dashed; }
+.pv-card.out .pv-portrait { filter: grayscale(1); opacity: .8; }
+.pv-card small { color: #d7dce8; line-height: 1.18; }
+.pv-card.out small { color: #efb9a2; }
+@media (max-width: 550px) {
+  .pv-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+  .pv-village::after { background: linear-gradient(90deg, #131c2cfa, #131c2cba 45%, #131c2c29); }
 }
 
 .pv-tag {

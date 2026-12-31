@@ -1,13 +1,18 @@
-import { useState } from 'react';
-import { localizeServerError, t, type Language, type Player, type TranslationKey, type TriviaRoyaleView } from '@sn-party-games/shared';
+import { lazy, Suspense, useState, type ComponentType } from 'react';
+import { localizeServerError, t, type Language, type Player, type RoomTheme, type TranslationKey, type TriviaRoyaleView } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
 import { Character } from './Character';
+import type { StudioCue } from './TriviaStudio';
 import { useCountdown } from './useCountdown';
 import './trivia-royale.css';
 
 const LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 export const ACT_KEYS: Record<number, TranslationKey> = { 1: 'actTheme', 2: 'actBet', 3: 'actTower' };
 const RULES = { 1: 'triviaRules1', 2: 'triviaRules2', 3: 'triviaRules3' } as const;
+const Studio = lazy<ComponentType<StudioCue>>(() => import('./TriviaStudio').catch((error: unknown) => {
+  console.warn('Trivia Royale 3D could not load; using studio artwork.', error);
+  return { default: () => null };
+}));
 
 export function TriviaClock({ remaining, lang }: { remaining: number | null; lang: Language }) {
   if (remaining === null) return null;
@@ -42,9 +47,11 @@ interface Props {
   players: Player[];
   language: Language;
   canContinue: boolean;
+  theme: RoomTheme;
+  paused: boolean;
 }
 
-export function TriviaRoyaleTv({ view, players, language: lang, canContinue }: Props) {
+export function TriviaRoyaleTv({ view, players, language: lang, canContinue, theme, paused }: Props) {
   const remaining = useCountdown(view.endsInMs);
   const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? t(lang, 'someone');
   const ranked = [...players].sort((a, b) => (view.scores[b.id] ?? 0) - (view.scores[a.id] ?? 0));
@@ -57,17 +64,18 @@ export function TriviaRoyaleTv({ view, players, language: lang, canContinue }: P
       : t(lang, 'questionOf', { number: view.questionNumber, total: view.totalQuestions });
   const roundPart = view.act === 1 ? `${t(lang, 'roundOf', { round: view.round ?? 0, total: view.totalRounds })} · ` : '';
 
-  if (view.stage === 'rules') return <TriviaRules key={view.act} view={view} lang={lang} canContinue={canContinue} />;
-
   return (
-    <div className="trivia">
-      <div className="trivia-bar">
-        <span>
-          {t(lang, ACT_KEYS[view.act])} · {roundPart}
-          {counter}
-        </span>
+    <div className="trivia trivia-broadcast" data-act={view.act} data-stage={view.stage} data-paused={paused}>
+      <header className="trivia-studio">
+        <Suspense fallback={null}><Studio act={view.act} stage={view.stage} theme={theme} paused={paused} /></Suspense>
+        <div className="trivia-studio-brand">
+          <strong>Trivia Royale</strong>
+          <span>{t(lang, ACT_KEYS[view.act])}{view.stage !== 'rules' && view.stage !== 'finished' && ` · ${roundPart}${counter}`}</span>
+        </div>
         <TriviaClock remaining={remaining} lang={lang} />
-      </div>
+      </header>
+
+      {view.stage === 'rules' && <TriviaRules key={view.act} view={view} lang={lang} canContinue={canContinue} />}
 
       {view.stage === 'finished' && <Finished view={view} nameOf={nameOf} ranked={ranked} lang={lang} />}
 
@@ -122,9 +130,6 @@ export function TriviaRoyaleTv({ view, players, language: lang, canContinue }: P
               {t(lang, 'answeredCount', { done: view.answeredIds.length, total: view.activeIds.length })}
             </p>
           )}
-          {view.stage === 'reveal' && view.reveal && (
-            <Deltas view={view} nameOf={nameOf} ranked={ranked} lang={lang} />
-          )}
         </>
       )}
 
@@ -139,8 +144,11 @@ export function TriviaRoyaleTv({ view, players, language: lang, canContinue }: P
         </>
       )}
 
-      {view.act === 3 && view.stage !== 'theme-vote' && view.stage !== 'bet' && (
+      {view.act === 3 && view.stage !== 'rules' && view.stage !== 'theme-vote' && view.stage !== 'bet' && (
         <Towers view={view} nameOf={nameOf} players={players} lang={lang} />
+      )}
+      {view.act !== 3 && view.stage === 'reveal' && view.reveal && (
+        <Deltas key={`${view.act}:${view.round}:${view.questionNumber}`} view={view} nameOf={nameOf} ranked={ranked} lang={lang} />
       )}
     </div>
   );
@@ -156,11 +164,11 @@ interface SubProps {
 function Scoreboard({ view, nameOf, ranked, lang }: SubProps) {
   return (
     <ul className="scoreboard">
-      {ranked.map((p) => {
+      {ranked.map((p, index) => {
         const out = !view.activeIds.includes(p.id);
         const note = view.eliminatedIds.includes(p.id) ? t(lang, 'fell') : view.leftIds.includes(p.id) ? t(lang, 'left') : '';
         return (
-          <li key={p.id} className={out ? 'left' : ''}>
+          <li key={p.id} className={out ? 'left' : ''} data-rank={index + 1}>
             <span className="character-name"><Character player={p} />{nameOf(p.id)}</span>
             <small>{note}</small>
             <strong>{Math.round(view.scores[p.id] ?? 0)}</strong>
@@ -186,7 +194,7 @@ function Deltas({ view, nameOf, ranked, lang }: SubProps) {
               ? t(lang, 'correctNote')
               : '';
         return (
-          <li key={p.id}>
+          <li key={p.id} className={delta > 0 ? 'trivia-gain' : delta < 0 ? 'trivia-loss' : undefined}>
             <span className="character-name"><Character player={p} />{nameOf(p.id)}</span>
             <small>{note}{note && ' · '}{t(lang, 'scoreDelta', { delta: delta > 0 ? `+${delta}` : delta })}</small>
             <strong>{score}</strong>
@@ -199,26 +207,34 @@ function Deltas({ view, nameOf, ranked, lang }: SubProps) {
 
 function Towers({ view, nameOf, players, lang }: Omit<SubProps, 'ranked'> & { players: Player[] }) {
   const max = Math.max(1, ...players.map((p) => view.scores[p.id] ?? 0));
-  const toppled = view.reveal?.targetedId ?? null;
+  const reveal = view.stage === 'reveal' ? view.reveal : null;
   return (
     <div className="towers">
       {players.map((p) => {
         const height = Math.round(view.scores[p.id] ?? 0);
         const active = view.activeIds.includes(p.id);
         const eliminated = view.eliminatedIds.includes(p.id);
-        const pct = Math.max(2, (height / max) * 100);
+        const toppled = reveal?.targetedId === p.id;
+        const delta = Math.round(reveal?.deltas[p.id] ?? 0);
+        const pct = eliminated ? 4 : Math.max(2, ((view.scores[p.id] ?? 0) / max) * 100);
         const classes = ['tower'];
         if (!active) classes.push('left');
         if (eliminated) classes.push('fallen');
-        if (p.id === toppled) classes.push('toppled');
         if (view.targetPickerId === p.id) classes.push('picker');
         return (
           <div key={p.id} className={classes.join(' ')}>
             <span className="tower-score">{eliminated ? t(lang, 'fell') : height}</span>
             <div className="tower-track">
-              <div className="tower-bar" style={{ height: `${pct}%` }} />
+              <div className="tower-bar" style={{ height: `${pct}%` }}>
+                {toppled && <span key={view.questionNumber} className="tower-impact" aria-hidden="true" />}
+              </div>
             </div>
             <span className="tower-name"><Character player={p} />{nameOf(p.id)}</span>
+            {reveal && <small key={view.questionNumber}
+              className={`tower-delta ${delta > 0 ? 'gain' : delta < 0 ? 'loss' : ''}`}>
+              {toppled ? t(lang, 'toppled') : reveal.correctIds.includes(p.id) ? t(lang, 'correctNote') : ''}
+              <span>{t(lang, 'scoreDelta', { delta: delta > 0 ? `+${delta}` : delta })}</span>
+            </small>}
           </div>
         );
       })}

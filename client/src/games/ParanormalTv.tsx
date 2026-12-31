@@ -1,4 +1,5 @@
-import { Character } from './Character';
+import { lazy, Suspense, type ComponentType } from 'react';
+import { Character, characterLook } from './Character';
 import {
   PARANORMAL_SPECIALS,
   paranormalSetupError,
@@ -14,19 +15,28 @@ import { socket } from '../lib/socket';
 import { useCountdown } from './useCountdown';
 import { TriviaClock } from './TriviaRoyaleTv';
 import { roleName } from './paranormal-labels';
+import { villageCue } from './paranormal-cues';
+import type { VillageSceneCue } from './ParanormalVillageScene';
 import './paranormal.css';
+
+const VillageScene = lazy<ComponentType<VillageSceneCue>>(() => import('./ParanormalVillageScene').catch((error: unknown) => {
+  console.warn('Paranormal Village 3D could not load; using village artwork.', error);
+  return { default: () => null };
+}));
 
 interface Props {
   view: ParanormalView;
   players: Player[];
   language: Language;
+  paused: boolean;
 }
 
-export function ParanormalTv({ view, players, language: lang }: Props) {
+export function ParanormalTv({ view, players, language: lang, paused }: Props) {
   const remaining = useCountdown(view.endsInMs);
   const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? t(lang, 'someone');
   const namesOf = (ids: string[]) => ids.map(nameOf).join(', ');
-  const isNight = view.stage.startsWith('night');
+  const { light, loss } = villageCue(view);
+  const isNight = light === 'night';
   const alive = new Set(view.aliveIds);
   const awaiting = new Set(view.awaitingIds);
   const done = new Set(view.doneIds);
@@ -34,11 +44,15 @@ export function ParanormalTv({ view, players, language: lang }: Props) {
   const abstain = new Set(view.abstainIds);
 
   return (
-    <div className="pv">
-      <div className={`pv-bar${isNight ? ' pv-night' : ''}`}>
-        <span>{headline(view, lang)}</span>
+    <div className="pv pv-cinematic" data-light={light} data-paused={paused}>
+      <header className="pv-village">
+        <Suspense fallback={null}><VillageScene light={light} loss={loss} paused={paused} /></Suspense>
+        <div className="pv-village-heading">
+          <strong>Paranormal Village</strong>
+          <h1>{headline(view, lang)}</h1>
+        </div>
         <TriviaClock remaining={remaining} lang={lang} />
-      </div>
+      </header>
 
       {view.stage === 'finished' && (
         <div className="pv-winner">
@@ -63,7 +77,7 @@ export function ParanormalTv({ view, players, language: lang }: Props) {
       {view.stage === 'scapegoat' && <p className="pv-status">{t(lang, 'pvScapegoatTv')}</p>}
 
       {!isNight && view.announcement && view.stage !== 'finished' && (
-        <Announcement announcement={view.announcement} view={view} nameOf={nameOf} lang={lang} />
+        <Announcement key={loss ?? 'public'} announcement={view.announcement} view={view} nameOf={nameOf} lang={lang} loss={loss !== null} />
       )}
 
       {view.stage === 'reveal' && Object.keys(view.voteCounts).length > 0 && (
@@ -87,30 +101,50 @@ export function ParanormalTv({ view, players, language: lang }: Props) {
           const classes = [
             'pv-card',
             isAlive ? '' : 'out',
-            awaiting.has(id) && !done.has(id) ? 'awaiting' : '',
-            ready.has(id) ? 'ready' : '',
+            !isNight && awaiting.has(id) && !done.has(id) ? 'awaiting' : '',
+            !isNight && ready.has(id) ? 'ready' : '',
           ].join(' ');
           return (
             <li key={id} className={classes}>
-              <strong className="character-name"><Character player={players.find((p) => p.id === id)} />{nameOf(id)}</strong>
-              {isAlive ? (
-                <small>
-                  {ready.has(id) && <span className="pv-tag">✓</span>}
-                  {done.has(id) && view.stage === 'vote' && <span className="pv-tag">🗳</span>}
-                  {abstain.has(id) && <span className="pv-tag">∅</span>}
-                </small>
-              ) : (
-                <small>
-                  {t(lang, 'pvOut')}
-                  {revealed ? ` · ${roleName(lang, revealed)}` : ''}
-                </small>
-              )}
+              <VillagePortrait player={players.find((p) => p.id === id)} />
+              <div className="pv-card-caption">
+                <strong>{nameOf(id)}</strong>
+                {isAlive ? !isNight && (
+                  <small>
+                    {ready.has(id) && <span className="pv-tag">✓</span>}
+                    {done.has(id) && view.stage === 'vote' && <span className="pv-tag">🗳</span>}
+                    {abstain.has(id) && <span className="pv-tag">∅</span>}
+                  </small>
+                ) : (
+                  <small>
+                    {t(lang, 'pvOut')}
+                    {revealed ? ` · ${roleName(lang, revealed)}` : ''}
+                  </small>
+                )}
+              </div>
             </li>
           );
         })}
       </ul>
     </div>
   );
+}
+
+function VillagePortrait({ player }: { player: Player | undefined }) {
+  const { gear, outfit, skin, trim } = characterLook(player?.character);
+  return <svg className="pv-portrait" viewBox="0 0 46 53" width="46" height="53" aria-hidden="true">
+    <path d="M1 52V22a22 22 0 0 1 44 0v30Z" fill="#192531" stroke="#ad8c69" />
+    <path d="M4 51V24a19 19 0 0 1 38 0v27Z" fill="#35414b" />
+    <path d="M7 51v-7q1-8 12-10h8q10 3 12 10v7Z" fill={outfit} />
+    <path d="M14 37q8 6 18 0l-3 14h-7z" fill="#202c35" opacity=".65" />
+    <path d="M13 18q0-13 10-13 11 0 11 13l1 14-9 5-13-3z" fill={trim} />
+    <path d="M15 19q5 0 11-5l6 6-1 8q-2 8-8 8t-8-8Z" fill={skin} />
+    {gear === 0 && <path d="M11 18q3-13 12-13t12 15l-9-5-7 6-5 10z" fill={trim} stroke="#c3a78a" strokeOpacity=".35" />}
+    {gear === 1 && <path d="M10 19q3-14 14-14 8 0 10 10l5 4-11-1-18 4z" fill={outfit} stroke="#31272b" strokeWidth="1.5" />}
+    {gear === 2 && <path d="M11 18q1-10 12-10 9 0 11 10l-13-3z" fill="#e1cfb1" />}
+    <path d="M17 24h2m8 0h2m-8 6h4" stroke="#342929" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M7 51h32" stroke="#171e28" strokeWidth="2" />
+  </svg>;
 }
 
 function headline(view: ParanormalView, lang: Language): string {
@@ -142,9 +176,10 @@ interface AnnouncementProps {
   view: ParanormalView;
   nameOf: (id: string) => string;
   lang: Language;
+  loss: boolean;
 }
 
-function Announcement({ announcement, view, nameOf, lang }: AnnouncementProps) {
+function Announcement({ announcement, view, nameOf, lang, loss }: AnnouncementProps) {
   const lines: string[] = [];
   const deaths = announcement.deathIds;
 
@@ -171,7 +206,7 @@ function Announcement({ announcement, view, nameOf, lang }: AnnouncementProps) {
 
   if (lines.length === 0) return null;
   return (
-    <ul className="pv-announce">
+    <ul className={`pv-announce${loss ? ' pv-public-loss' : ''}`}>
       {lines.map((line) => (
         <li key={line}>{line}</li>
       ))}

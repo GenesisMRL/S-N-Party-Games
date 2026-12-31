@@ -477,7 +477,7 @@ a {
 .tv-playing .dd { min-height: auto; }
 .controller :is(.trivia-controller, .dd-controller) { max-width: 720px; padding: 1rem; }
 .controller :is(.answer, .pv-pick) { min-width: 0; }
-.tv-playing :is(.trivia-bar, .pv-bar, .dd-bar, .ds-tv-header, .gr-tv-header, .tb-tv header, .rr-header),
+.tv-playing :is(.ds-tv-header, .gr-tv-header, .tb-tv header, .rr-header),
 :is(.gr-controller-header, .tb-controller header, .rr-phone .rr-header, .dd-controller .dd-bar) {
   color: var(--text);
   background: var(--grain), linear-gradient(110deg, var(--panel-soft), var(--panel-raised));
@@ -487,15 +487,6 @@ a {
   padding: .65rem .85rem;
   margin-bottom: .65rem;
 }
-.tv-playing :is(.trivia-bar, .pv-bar, .dd-bar) {
-  color: #fff8e8;
-  background: linear-gradient(105deg, #173642 40%, #1736429c), var(--marquee) right center / auto 180% no-repeat, #173642;
-  border-inline-start-color: #dfa46b;
-  min-height: 4.5rem;
-}
-.trivia-bar { --marquee: url('/games/trivia.svg'); }
-.pv-bar { --marquee: url('/games/paranormal.svg'); }
-.dd-bar { --marquee: url('/games/doodle.svg'); }
 .tv-playing :is(.trivia, .pv, .dd) .timer { color: #ffe3a9; }
 .tv-playing :is(.ds-arena, .tb-tv canvas) {
   border-radius: 10px;
@@ -586,15 +577,6 @@ a {
 .tv-playing :is(.trivia, .pv, .dd) .timer.urgent {
   background: #902f29;
   border-color: #efac83;
-}
-
-.tv-playing .pv-bar.pv-night {
-  color: #fff8e8;
-  text-shadow: 0 1px 3px #000;
-}
-
-.tv-playing .pv-bar.pv-night .timer {
-  color: #ffe3a9;
 }
 
 .controller-paused {

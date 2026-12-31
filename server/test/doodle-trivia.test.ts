@@ -43,6 +43,24 @@ test('only the drawer may erase in Quick Draw and eraser strokes are retained', 
   } finally { game.dispose(); }
 });
 
+test('the Doodle Duel vote tally only becomes public when the vote resolves', () => {
+  const game = new DoodleDuel(['a', 'b', 'c'], 'en', () => {});
+  try {
+    game.start();
+    Reflect.get(game, 'startPhase2').call(game);
+    Reflect.get(game, 'startVote').call(game);
+    assert.equal(game.act('b', { type: 'vote', targetId: 'a' }), null);
+    assert.equal(game.act('c', { type: 'vote', targetId: 'a' }), null);
+    assert.equal(game.view().tally, null);
+    assert.equal(game.act('a', { type: 'vote', targetId: null }), null);
+    const reveal = game.view();
+    assert.equal(reveal.stage, 'p2-eject');
+    assert.deepEqual(reveal.tally, { a: 2, b: 0, c: 0 });
+    assert.equal(reveal.ejected?.playerId, 'a');
+    assert.deepEqual(reveal.impostorIds, []);
+  } finally { game.dispose(); }
+});
+
 test('Trivia Royale theme rounds contain six questions', () => {
   const game = new TriviaRoyale(['a', 'b'], 'en', () => {});
   try {

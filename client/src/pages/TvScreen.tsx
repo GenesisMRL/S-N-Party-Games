@@ -27,6 +27,7 @@ import { PauseContext } from '../games/useCountdown';
 import { ReactionRaceTv } from '../games/ReactionRace';
 
 const DeadshiftTv = lazy(() => import('../games/DeadshiftTv').then((module) => ({ default: module.DeadshiftTv })));
+const HubBackdrop = lazy(() => import('./HubBackdrop'));
 
 export function TvScreen() {
   const [room, setRoom] = useState<RoomState | null>(null);
@@ -187,11 +188,12 @@ export function TvScreen() {
         {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
         <PauseContext.Provider value={room.paused}>
         {room.paranormal ? (
-          <ParanormalTv view={room.paranormal} players={room.players} language={lang} />
+          <ParanormalTv view={room.paranormal} players={room.players} language={lang} paused={room.paused} />
         ) : room.game ? (
-          <TriviaRoyaleTv view={room.game} players={room.players} language={lang} canContinue={connected && !room.paused} />
+          <TriviaRoyaleTv view={room.game} players={room.players} language={lang} canContinue={connected && !room.paused}
+            theme={room.theme} paused={room.paused} />
         ) : room.doodle ? (
-          <DoodleTv view={room.doodle} players={room.players} language={lang} />
+          <DoodleTv view={room.doodle} players={room.players} language={lang} paused={room.paused} />
         ) : room.deadshift ? (
           <Suspense fallback={<p>{t(lang, 'dsLoading')}</p>}><DeadshiftTv view={room.deadshift} players={room.players} language={lang} theme={room.theme} /></Suspense>
         ) : room.gunrunners ? (
@@ -221,7 +223,8 @@ export function TvScreen() {
   }
 
   return (
-    <main className="tv lobby">
+    <main className="tv lobby cinematic-hub">
+      <Suspense fallback={null}><HubBackdrop night={room.theme === 'night'} /></Suspense>
       {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
       <section className="join-panel">
         <p className="eyebrow">{t(lang, 'joinAt')}</p>
@@ -274,6 +277,7 @@ export function TvScreen() {
               key={game.id}
               type="button"
               className={`game-card game-card--${game.id} ${room.selectedGameId === game.id ? 'selected' : ''}`}
+              aria-pressed={room.selectedGameId === game.id}
               onClick={() => socket.emit('tv:select-game', game.id)}
             >
               <strong>{game.name}</strong>

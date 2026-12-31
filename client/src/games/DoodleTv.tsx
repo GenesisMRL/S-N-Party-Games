@@ -1,20 +1,29 @@
+import { lazy, Suspense, type ComponentType } from 'react';
 import { t, type DoodleDuelView, type Language, type Player } from '@sn-party-games/shared';
 import { useCountdown } from './useCountdown';
 import { TriviaClock } from './TriviaRoyaleTv';
 import { DoodleBoard } from './DoodleBoard';
 import { Character } from './Character';
+import type { DeskCue } from './DoodleDesk';
 import './doodle.css';
+
+const Desk = lazy<ComponentType<DeskCue>>(() => import('./DoodleDesk').catch((error: unknown) => {
+  console.warn('Doodle Duel 3D could not load; using desk artwork.', error);
+  return { default: () => null };
+}));
 
 interface Props {
   view: DoodleDuelView;
   players: Player[];
   language: Language;
+  paused: boolean;
 }
 
-export function DoodleTv({ view, players, language: lang }: Props) {
+export function DoodleTv({ view, players, language: lang, paused }: Props) {
   const remaining = useCountdown(view.endsInMs);
   const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? t(lang, 'someone');
   const isFinished = view.stage === 'finished';
+  const reveal = view.stage === 'p1-reveal' && !!view.firstCorrectId || view.stage === 'p2-eject' || isFinished;
 
   const title = isFinished
     ? t(lang, 'gameOver')
@@ -23,21 +32,32 @@ export function DoodleTv({ view, players, language: lang }: Props) {
       : t(lang, 'doodleTitlePhase2');
 
   const scoreRows = [...players].sort((a, b) => (view.scores[b.id] ?? 0) - (view.scores[a.id] ?? 0));
+  const tally = (view.stage === 'p2-eject' || isFinished) && view.tally
+    ? Object.entries(view.tally).filter(([, count]) => count > 0).sort(([, a], [, b]) => b - a)
+    : [];
 
   return (
-    <div className="dd">
-      <div className="dd-bar">
-        <span>
-          {title}
-          {!isFinished && view.phase === 1 && ` · ${t(lang, 'doodleRound', { round: view.round, total: view.totalRounds })}`}
-        </span>
+    <div className="dd dd-gallery" data-paused={paused}>
+      <header className="dd-gallery-header">
+        <div>
+          <strong>Doodle Duel</strong>
+          <h1>{title}
+            {!isFinished && view.phase === 1 && ` · ${t(lang, 'doodleRound', { round: view.round, total: view.totalRounds })}`}
+          </h1>
+        </div>
         <TriviaClock remaining={remaining} lang={lang} />
-      </div>
+      </header>
 
       <div className="dd-main">
-        <DoodleBoard strokes={view.strokes} />
+        <div className="dd-desk">
+          <Suspense fallback={null}><Desk reveal={reveal} paused={paused} /></Suspense>
+          <div className="dd-sheet">
+            {view.stage === 'p1-pick' && <span className="dd-fresh-sheet" key={view.round} aria-hidden="true" />}
+            <DoodleBoard strokes={view.strokes} />
+          </div>
+        </div>
 
-        <aside className="dd-side">
+        <aside className={`dd-side${reveal ? ' dd-reveal' : ''}`} key={view.stage}>
           {view.stage === 'p1-pick' && view.drawerId && (
             <p className="dd-status">{t(lang, 'doodleChoosingWord', { name: nameOf(view.drawerId) })}</p>
           )}
@@ -101,6 +121,12 @@ export function DoodleTv({ view, players, language: lang }: Props) {
               <p className="muted">{t(lang, 'doodleImpostorsWere', { names: view.impostorIds.map(nameOf).join(', ') })}</p>
               {view.revealedWord && <p className="dd-hint">{t(lang, 'doodleRevealed', { word: view.revealedWord })}</p>}
             </>
+          )}
+          {tally.length > 0 && (
+            <section className="dd-tally">
+              <h2>{t(lang, 'pvVoteTally')}</h2>
+              <ul>{tally.map(([id, count]) => <li key={id}><span>{nameOf(id)}</span><strong>{count}</strong></li>)}</ul>
+            </section>
           )}
         </aside>
       </div>

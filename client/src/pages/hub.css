@@ -1,0 +1,99 @@
+.cinematic-hub {
+  position: relative;
+  isolation: isolate;
+  --hub-edge: #172f39;
+  --hub-sky: #d7be9f;
+  --hub-water: #387985;
+  background: url('/games/island-hub.svg') center / cover fixed,
+    linear-gradient(170deg, var(--hub-sky), var(--hub-water) 60%, var(--hub-edge));
+}
+
+:root[data-theme='night'] .cinematic-hub {
+  --hub-edge: #090f20;
+  --hub-sky: #3c5269;
+  --hub-water: #16384f;
+}
+
+:root[data-theme='night'] .cinematic-hub::before { background-color: #091a403d; }
+
+.hub-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.hub-backdrop[data-ready] {
+  visibility: visible;
+  background: linear-gradient(170deg, var(--hub-sky), var(--hub-water) 60%, var(--hub-edge));
+}
+
+.cinematic-hub::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #091824b8, transparent 74%), linear-gradient(0deg, #091824b5, transparent 67%);
+  pointer-events: none;
+}
+
+.landing.cinematic-hub {
+  min-height: 100dvh;
+  align-items: flex-start;
+  text-align: left;
+  padding: clamp(1rem, 5vw, 6rem);
+}
+
+.hub-hero { max-width: 48rem; }
+
+.hub-hero .logo {
+  max-width: 11ch;
+  color: #fff3da;
+  letter-spacing: -.055em;
+  line-height: .96;
+  text-shadow: 0 4px 30px #091824b5;
+}
+
+.hub-hero .tagline {
+  color: #fff3da;
+  max-width: 35ch;
+  text-shadow: 0 2px 6px #091824;
+}
+
+.cinematic-hub .cards { width: min(46rem, 100%); }
+
+.cinematic-hub :is(.card, .join-panel, .lobby-main) {
+  border-color: color-mix(in srgb, var(--panel) 70%, #b88959);
+  box-shadow: 0 22px 50px #06141c66, inset 0 1px 0 #ffffff46;
+}
+
+.cinematic-hub .card {
+  gap: .75rem;
+  padding: clamp(1.05rem, 2.4vw, 1.65rem);
+}
+
+.cinematic-hub .card .btn { margin-top: auto; }
+
+.cinematic-hub .game-card {
+  border-color: #b8d2cf42;
+  background-position: right center;
+  box-shadow: 0 6px 12px var(--shadow), inset 0 1px 0 #dcece841;
+  transition: transform .18s ease-out, border-color .18s ease-out, box-shadow .18s ease-out;
+}
+
+.cinematic-hub .game-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent), 0 8px 18px var(--shadow);
+}
+
+@media (hover: hover) {
+  .cinematic-hub .game-card:hover { transform: translateY(-3px); border-color: var(--accent-2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinematic-hub .game-card { transition: none; }
+  .cinematic-hub .game-card:hover { transform: none; }
+}
