@@ -1,67 +1,11 @@
 import { useEffect, useRef } from 'react';
 import {
-  AmbientLight, BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
-  FogExp2, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene,
-  SphereGeometry, WebGLRenderer,
+  BoxGeometry, ConeGeometry, CylinderGeometry, DirectionalLight, FogExp2, Group, HemisphereLight,
+  InstancedMesh, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, TorusGeometry, WebGLRenderer,
 } from 'three';
-
-function island(radius: number, height: number, x: number, z: number) {
-  const ground = new PlaneGeometry(radius * 2, radius * 2, 64, 64);
-  ground.rotateX(-Math.PI / 2);
-  const points = ground.attributes.position;
-  const colors: number[] = [];
-  const sand = new Color('#cead75');
-  const canopy = new Color('#305c42');
-  const rock = new Color('#646866');
-  for (let i = 0; i < points.count; i++) {
-    const u = points.getX(i) / radius;
-    const v = points.getZ(i) / radius;
-    const angle = Math.atan2(v, u);
-    const coast = .78 + .09 * Math.cos(angle * 3) + .05 * Math.sin(angle * 7);
-    const inland = Math.max(0, 1 - Math.hypot(u, v) / coast);
-    const ridge = .8 + .28 * Math.cos(9 * u + 2 * v) * Math.sin(7 * v - u)
-      + .08 * Math.cos(24 * u - 31 * v);
-    points.setY(i, height * Math.pow(inland, 1.55) * ridge - .32);
-    const color = sand.clone().lerp(canopy, Math.min(1, Math.max(0, (inland - .12) * 6)))
-      .lerp(rock, Math.max(0, (inland - .49) * 1.8));
-    colors.push(color.r, color.g, color.b);
-  }
-  const colorAttribute = points.clone();
-  colorAttribute.array.set(colors);
-  ground.setAttribute('color', colorAttribute);
-  ground.computeVertexNormals();
-  const mesh = new Mesh(ground, new MeshStandardMaterial({ vertexColors: true, roughness: .95 }));
-  mesh.position.set(x, 0, z);
-  return mesh;
-}
-
-function beachPalms() {
-  const grove = new Group();
-  const bark = new MeshStandardMaterial({ color: '#725743' });
-  const leaves = new MeshStandardMaterial({ color: '#294e38' });
-  const trunk = new CylinderGeometry(.045, .12, 1.7, 7);
-  const frond = new SphereGeometry(1, 8, 4);
-  for (let i = 0; i < 13; i++) {
-    const palm = new Group();
-    const stem = new Mesh(trunk, bark);
-    stem.position.y = .8;
-    stem.rotation.z = .13;
-    palm.add(stem);
-    for (let j = 0; j < 6; j++) {
-      const leaf = new Mesh(frond, leaves);
-      const angle = j * Math.PI / 3 + i;
-      leaf.position.set(-.12 + Math.cos(angle) * .43, 1.65 + (j % 2) * .11, Math.sin(angle) * .43);
-      leaf.rotation.y = -angle;
-      leaf.rotation.z = -.26;
-      leaf.scale.set(.65, .06, .16);
-      palm.add(leaf);
-    }
-    palm.position.set(6 + Math.sin(i * 2.4) * 3, .26 + (i % 3) * .08, 3.2 + Math.cos(i * 2.4) * 1.2);
-    palm.scale.setScalar(.66 + (i % 5) * .16);
-    grove.add(palm);
-  }
-  return grove;
-}
+import { coastalHabitat, coastalWildlife, HUB_ISLANDS, islandTerrain } from './hub-island';
+import { beachFires, islandSky } from './hub-lighting';
+import { coastalWater } from './hub-water';
 
 export default function HubBackdrop({ night = false }: { night?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -77,33 +21,69 @@ export default function HubBackdrop({ night = false }: { night?: boolean }) {
       return;
     }
 
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     const scene = new Scene();
-    scene.fog = new FogExp2(night ? '#233e59' : '#9db8b5', .018);
+    scene.fog = new FogExp2(night ? '#273653' : '#c69088', night ? .014 : .0125);
     const camera = new PerspectiveCamera(38, 1, .1, 140);
-    const fill = new AmbientLight(night ? '#bbd7ff' : '#effaff', night ? 1 : 1.55);
-    const key = new DirectionalLight(night ? '#96bfff' : '#ffd09a', night ? 1.2 : 2.6);
-    key.position.set(-16, 11, -9);
-    scene.add(fill, key, island(13, 7, 6, -5), island(18, 12, -16, -24), island(19, 13, 21, -32), beachPalms());
-
-    const waterGeometry = new PlaneGeometry(190, 160, 90, 75);
-    waterGeometry.rotateX(-Math.PI / 2);
-    const water = new Mesh(waterGeometry, new MeshStandardMaterial({
-      color: night ? '#143f54' : '#298289', metalness: .24, roughness: .43, flatShading: true,
-    }));
-    water.position.z = -55;
-    scene.add(water);
+    const fill = new HemisphereLight(night ? '#aac9ff' : '#ffdbc5', night ? '#536897' : '#b3959f', night ? .94 : 1.34);
+    const key = new DirectionalLight(night ? '#a1bdff' : '#ffb670', night ? 1.38 : 2.15);
+    key.position.set(night ? -12 : 23, night ? 16 : 12, night ? -12 : 3);
+    key.target.position.set(6, 0, -4);
+    key.castShadow = true;
+    const shadowCamera = key.shadow.camera;
+    shadowCamera.left = shadowCamera.bottom = -13;
+    shadowCamera.right = shadowCamera.top = 13;
+    shadowCamera.far = 47;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.normalBias = .045;
+    const wildlife = coastalWildlife();
+    const water = coastalWater(night);
+    const sky = islandSky(night);
+    const fires = night ? beachFires() : null;
+    scene.add(fill, key, key.target, ...HUB_ISLANDS.map(islandTerrain), coastalHabitat(), water.mesh, wildlife.group, sky.group);
+    if (fires) scene.add(fires.group);
 
     const beacon = new Group();
-    const tower = new Mesh(new CylinderGeometry(.25, .48, 3.3, 10), new MeshStandardMaterial({ color: '#cabb9e' }));
-    tower.position.y = 1.65;
-    const lamp = new Mesh(new CylinderGeometry(.32, .32, .36, 10), new MeshStandardMaterial({
-      color: '#ffd4a2', emissive: '#ffac56', emissiveIntensity: night ? 2 : .55,
+    const stone = new MeshStandardMaterial({ color: '#ceb69b', roughness: .88 });
+    const trim = new MeshStandardMaterial({ color: '#51443f', roughness: .72 });
+    const copper = new MeshStandardMaterial({ color: '#865249', roughness: .72 });
+    const tower = new Mesh(new CylinderGeometry(.25, .48, 3.18, 32), stone);
+    tower.position.y = 1.59;
+    const lamp = new Mesh(new CylinderGeometry(.26, .26, .39, 20), new MeshStandardMaterial({
+      color: '#ffd4a2', emissive: '#ffb565', emissiveIntensity: night ? 2.7 : .37,
     }));
     lamp.position.y = 3.4;
-    const roof = new Mesh(new ConeGeometry(.44, .42, 10), new MeshStandardMaterial({ color: '#39454b' }));
-    roof.position.y = 3.79;
+    const roof = new Mesh(new ConeGeometry(.36, .34, 24), copper);
+    roof.position.y = 3.75;
+    const balcony = new Mesh(new CylinderGeometry(.44, .36, .12, 32), trim);
+    balcony.position.y = 3.15;
+    const rail = new Mesh(new TorusGeometry(.407, .012, 6, 32), trim);
+    rail.rotation.x = Math.PI / 2;
+    rail.position.y = 3.32;
+    const mullion = new CylinderGeometry(.018, .018, .42, 8);
+    const railPost = new CylinderGeometry(.012, .012, .17, 7);
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5;
+      const frame = new Mesh(mullion, trim);
+      frame.position.set(.267 * Math.cos(a), 3.4, .267 * Math.sin(a));
+      const post = new Mesh(railPost, trim);
+      post.position.set(.405 * Math.cos(a), 3.24, .405 * Math.sin(a));
+      beacon.add(frame, post);
+    }
+    const windowGeometry = new BoxGeometry(.091, .18, .023);
+    for (const [i, y] of [1.12, 1.98, 2.66].entries()) {
+      const window = new Mesh(windowGeometry, trim);
+      const angle = (i - 1) * .52;
+      const radius = .48 - .23 * y / 3.18;
+      window.position.set(Math.sin(angle) * radius, y, Math.cos(angle) * radius);
+      window.rotation.y = angle;
+      beacon.add(window);
+    }
     beacon.position.set(11, .38, -1.6);
-    beacon.add(tower, lamp, roof);
+    tower.castShadow = tower.receiveShadow = true;
+    beacon.add(tower, lamp, roof, balcony, rail);
 
     const pier = new Group();
     const timber = new MeshStandardMaterial({ color: '#584533', roughness: .94 });
@@ -113,6 +93,7 @@ export default function HubBackdrop({ night = false }: { night?: boolean }) {
       const step = new Mesh(planks, timber);
       step.position.z = i * .17;
       step.rotation.y = Math.sin(i * 2.8) * .03;
+      step.scale.x = 1 + .042 * Math.sin(i * 3.2);
       pier.add(step);
       if (i % 6 === 0) {
         for (const x of [-.38, .38]) {
@@ -126,29 +107,22 @@ export default function HubBackdrop({ night = false }: { night?: boolean }) {
     pier.rotation.y = -.25;
     scene.add(beacon, pier);
 
-    const glint = new Mesh(new CircleGeometry(3, 40), new MeshStandardMaterial({
-      color: night ? '#ddeaff' : '#fff1cc', emissive: night ? '#bbccef' : '#ffd6aa',
-      emissiveIntensity: 1, fog: false,
-    }));
-    glint.position.set(-19, 12, -76);
-    scene.add(glint);
-
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const vertices = waterGeometry.attributes.position;
     let frame = 0;
     let last = 0;
     let elapsed = 0;
     let lost = false;
     const draw = () => {
       if (lost) return;
-      for (let i = 0; i < vertices.count; i++) {
-        const x = vertices.getX(i);
-        const z = vertices.getZ(i);
-        vertices.setY(i, Math.sin(x * .58 + z * .68 - elapsed) * .10 + Math.cos(z * 1.2 - elapsed * 1.3) * .055);
-      }
-      vertices.needsUpdate = true;
-      camera.position.set(Math.sin(elapsed * .17) * .8, 7, 24);
-      camera.lookAt(0, 2.8, -9);
+      const time = motion.matches ? 0 : elapsed;
+      const azimuth = .17 * Math.sin(time * .085);
+      const portraitOffset = Math.max(0, 1 - camera.aspect) * 5.5;
+      water.update(time);
+      wildlife.update(time);
+      camera.position.set(portraitOffset + 31 * Math.sin(azimuth), 8.3, -7 + 31 * Math.cos(azimuth));
+      camera.lookAt(portraitOffset, 2.45, -7);
+      sky.update(camera);
+      fires?.update(time, camera);
       renderer.render(scene, camera);
     };
     const tick = (now: number) => {
@@ -161,7 +135,13 @@ export default function HubBackdrop({ night = false }: { night?: boolean }) {
     const sync = () => {
       cancelAnimationFrame(frame);
       last = 0;
-      if (!lost && !motion.matches && !document.hidden) frame = requestAnimationFrame(tick);
+      if (lost || document.hidden) return;
+      if (motion.matches) {
+        elapsed = 0;
+        draw();
+      } else {
+        frame = requestAnimationFrame(tick);
+      }
     };
     const size = () => {
       const { clientWidth: width, clientHeight: height } = element;
@@ -181,6 +161,7 @@ export default function HubBackdrop({ night = false }: { night?: boolean }) {
     };
     const contextRestored = () => {
       lost = false;
+      renderer.shadowMap.needsUpdate = true;
       size();
       sync();
     };
@@ -201,6 +182,7 @@ export default function HubBackdrop({ night = false }: { night?: boolean }) {
       element.removeEventListener('webglcontextrestored', contextRestored);
       delete element.dataset.ready;
       const meshes = new Set(scene.getObjectsByProperty('isMesh', true).filter((object) => object instanceof Mesh));
+      meshes.forEach((mesh) => { if (mesh instanceof InstancedMesh) mesh.dispose(); });
       new Set([...meshes].map((mesh) => mesh.geometry)).forEach((geometry) => geometry.dispose());
       new Set([...meshes].map((mesh) => mesh.material)).forEach((material) => material.dispose());
       renderer.dispose();

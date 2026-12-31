@@ -48,6 +48,51 @@
     linear-gradient(165deg, #0d233a 0%, #184352 43%, #254e51 43.2%, #41332f 100%);
 }
 
+:root:has(.mobile-controller) {
+  --bg: #ffc696;
+  --panel: #ffe6cf;
+  --panel-raised: #fff3e5;
+  --panel-soft: #f2c8bc;
+  --border: #ab736f;
+  --accent: #913b30;
+  --accent-2: #176666;
+  --action: #a34529;
+  --action-end: #763043;
+  --text: #402634;
+  --muted: #68494f;
+  --shadow: #5f324237;
+  --island: radial-gradient(ellipse at 77% 9%, #ffe1aa, transparent 46%),
+    linear-gradient(155deg, #f8c492, #f2a88f 44%, #bd7d94 78%, #95678a);
+  --console-light: #77516b;
+  --console-dark: #4a2d43;
+  --console-ink: #fff0dd;
+  --console-metal: #a87580;
+  --console-go: #24655c;
+}
+
+:root[data-theme='night']:has(.mobile-controller) {
+  --bg: #11182f;
+  --panel: #202b49;
+  --panel-raised: #2a395c;
+  --panel-soft: #263d5a;
+  --border: #6a7fa4;
+  --accent: #ffc494;
+  --accent-2: #8fdfd8;
+  --action: #a04c2b;
+  --action-end: #7d3546;
+  --text: #f8ecdf;
+  --muted: #c4cce1;
+  --shadow: #090d205c;
+  --island: radial-gradient(ellipse at 77% 16%, #53638975, transparent 49%),
+    radial-gradient(ellipse at 13% 95%, #84483b55, transparent 47%),
+    linear-gradient(158deg, #182143, #202f50 52%, #14182f);
+  --console-light: #405982;
+  --console-dark: #1d2845;
+  --console-ink: #edf2ff;
+  --console-metal: #7a91b7;
+  --console-go: #235d59;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -494,6 +539,30 @@ a {
   box-shadow: 0 4px 14px var(--shadow);
 }
 :is(.ds-controller-main, .gr-controller-main, .tb-controller-main, .tv-playing.gr-tv-shell) { background: transparent; }
+
+.mobile-controller .rr-phone.rr-phone {
+  color: var(--text);
+  background: var(--grain), radial-gradient(ellipse at 50% 20%, var(--panel-raised), var(--panel) 70%, var(--panel-soft));
+}
+.mobile-controller .rr-phone .rr-header strong { color: var(--accent); }
+.mobile-controller .rr-button:not(.signal) {
+  color: var(--console-ink);
+  background: radial-gradient(circle at 50% 25%, var(--console-light), var(--console-dark));
+  border-color: var(--console-metal);
+  box-shadow: 0 8px 0 var(--console-dark), inset 0 -8px 18px var(--shadow);
+}
+.mobile-controller :is(.rr-telemetry, .rr-help, .ds-hint) { color: var(--muted); }
+.mobile-controller .rr-telemetry progress { accent-color: var(--accent); }
+.mobile-controller .gr-phone-status {
+  color: var(--console-ink);
+  background: var(--grain), linear-gradient(135deg, var(--console-light), var(--console-dark));
+}
+.mobile-controller :is(.gr-gas:not(.pressed), .ds-actions button:last-child) {
+  background: var(--grain), linear-gradient(var(--console-go), #17443e);
+}
+.mobile-controller :is(.gr-brake:not(.pressed), .ds-actions button:first-child) {
+  background: var(--grain), linear-gradient(var(--action), var(--action-end));
+}
 
 .character-name { display: inline-flex; align-items: center; gap: .45rem; }
 .player-character { display: inline-block; flex: none; width: 1.65rem; height: 1.65rem; vertical-align: middle; }

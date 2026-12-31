@@ -48,11 +48,11 @@ Netlify closes WebSocket connections after 30 minutes on the Free plan. The app 
 
 ## Cinematic art roadmap
 
-The cinematic passes cover the island landing/TV lobby and all seven games. The island scene is original procedural geometry with day/night lighting and moving water. Hosting, joining, and scanning a QR code do not depend on WebGL.
+The cinematic passes cover the island landing/TV lobby and all seven games. The island uses original procedural vegetation, beach shells, seabirds, crabs, and animated shallows. Island Day shows a sunset; Island Night adds moonlight, stars, and beach bonfires. Phone controllers follow the room's palette without changing gameplay cues. Reduced motion keeps the scene still. Hosting, joining, and scanning a QR code do not depend on WebGL.
 
 | Screen or game | Art to produce | Animation and readability to verify |
 | --- | --- | --- |
-| Island hub and TV lobby | Coastal terrain, palms, lighthouse, water and day/night lighting; replace the remaining legacy game cards with key art from each game as it ships | Subtle camera drift and water motion behind the menus; host and join actions, both QR codes, and game selection must stay readable |
+| Island hub and TV lobby | Vegetated coastal terrain, lighthouse, wildlife, and textured surf; replace the remaining legacy game cards with key art from each game as it ships | Slow camera orbit along a shallow arc behind the menus; host and join actions, both QR codes, and game selection must stay readable |
 | Reaction Race | Original open-wheel cars, cockpit detail, floodlit circuit and distinct trackside props | Launch, braking, shifting and dodging; the reaction signal must never wait for the renderer or an animation |
 | Trivia Royale | Original 3D broadcast set with phase-specific cards, wager chips and tower props; podium standings and segmented score towers | Phase and reveal cues, score deltas, and tower impacts; rules, questions, answers and clocks stay in HTML over a static set when WebGL is unavailable |
 | Paranormal Village | Instanced timber cottages, lanterns, a misty village square, illustrated key art and seeded period portraits | Dusk, moonlight, dawn and public loss cues; night steps share one look and the scene never consumes private roles or targets |

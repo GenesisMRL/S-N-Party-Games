@@ -178,7 +178,7 @@ export function Controller() {
 
   if (closedReason) {
     return (
-      <main className="controller center">
+      <main className="mobile-controller controller center">
         <h1>{t(lang, 'roomClosed')}</h1>
         <p className="muted">{closedReason}</p>
         <Link className="btn primary" to="/">
@@ -190,7 +190,7 @@ export function Controller() {
 
   if (!playerId || !room) {
     return (
-      <main className="controller center">
+      <main className="mobile-controller controller center">
         <p className="eyebrow">{t(lang, 'roomLabel')}</p>
         <h1 className="room-code-big">{roomCode}</h1>
         <form className="stack" onSubmit={handleJoin}>
@@ -213,7 +213,7 @@ export function Controller() {
   }
 
   if (room.paused) {
-    return <main className="controller controller-paused center" role="status">
+    return <main className="mobile-controller controller controller-paused center" role="status">
       <section className="controller-paused-card">
         <p className="eyebrow">{t(lang, 'gameInProgress')}</p>
         <h1>{t(lang, 'paused')}</h1>
@@ -223,28 +223,28 @@ export function Controller() {
   }
 
   if (room.phase === 'playing' && room.deadshift) {
-    return <main className="ds-controller-main">
+    return <main className="mobile-controller ds-controller-main">
       {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
       <DeadshiftController playerId={playerId} view={room.deadshift} language={lang} />
     </main>;
   }
 
   if (room.phase === 'playing' && room.gunrunners) {
-    return <main className="gr-controller-main">
+    return <main className="mobile-controller gr-controller-main">
       {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
       <GunrunnersController playerId={playerId} view={room.gunrunners} language={lang} />
     </main>;
   }
 
   if (room.phase === 'playing' && room.tower) {
-    return <main className="tb-controller-main">
+    return <main className="mobile-controller tb-controller-main">
       {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
       <TowerBlastersController playerId={playerId} view={room.tower} language={lang} />
     </main>;
   }
 
   if (room.phase === 'playing' && room.reactionRace) {
-    return <main>
+    return <main className="mobile-controller">
       {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
       <ReactionRaceController playerId={playerId} view={room.reactionRace} language={lang} connected={connected} />
     </main>;
@@ -253,7 +253,7 @@ export function Controller() {
   const selectedGame = GAMES.find((game) => game.id === room.selectedGameId);
 
   return (
-    <main className="controller center">
+    <main className="mobile-controller controller center">
       {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
       {room.phase === 'playing' ? (
         room.paranormal ? (

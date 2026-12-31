@@ -1,20 +1,24 @@
 .cinematic-hub {
   position: relative;
   isolation: isolate;
-  --hub-edge: #172f39;
-  --hub-sky: #d7be9f;
-  --hub-water: #387985;
+  --hub-edge: #3a284a;
+  --hub-sky: #5e4d79;
+  --hub-water: #d89186;
+  --hub-atmosphere: radial-gradient(ellipse at 68% 32%, #ffbe8588, transparent 56%),
+    linear-gradient(172deg, var(--hub-sky), #9d6385 17%, var(--hub-water) 34%, #704f75 61%, var(--hub-edge));
   background: url('/games/island-hub.svg') center / cover fixed,
-    linear-gradient(170deg, var(--hub-sky), var(--hub-water) 60%, var(--hub-edge));
+    var(--hub-atmosphere);
 }
 
 :root[data-theme='night'] .cinematic-hub {
-  --hub-edge: #090f20;
-  --hub-sky: #3c5269;
-  --hub-water: #16384f;
+  --hub-edge: #10152a;
+  --hub-sky: #111731;
+  --hub-water: #455781;
+  --hub-atmosphere: radial-gradient(ellipse at 43% 17%, #828fc64a, transparent 51%),
+    linear-gradient(174deg, var(--hub-sky), #222b51 18%, var(--hub-water) 34%, #223456 54%, var(--hub-edge));
 }
 
-:root[data-theme='night'] .cinematic-hub::before { background-color: #091a403d; }
+:root[data-theme='night'] .cinematic-hub::before { background-color: #0c15351f; }
 
 .hub-backdrop {
   position: fixed;
@@ -28,7 +32,7 @@
 
 .hub-backdrop[data-ready] {
   visibility: visible;
-  background: linear-gradient(170deg, var(--hub-sky), var(--hub-water) 60%, var(--hub-edge));
+  background: var(--hub-atmosphere);
 }
 
 .cinematic-hub::before {

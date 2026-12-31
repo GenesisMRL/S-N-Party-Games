@@ -50,7 +50,7 @@ export function TvRemote() {
   useEffect(() => { setTeamName(room?.deadshiftTeam ?? ''); }, [room?.deadshiftTeam]);
   const lang = room?.language ?? 'en';
   const done = (result: Result<null>) => setError(result.ok ? null : localizeServerError(lang, result.error));
-  if (!room) return <main className="controller center"><h1>{error ?? t(lang, 'remoteConnecting')}</h1><Link to="/">{t(lang, 'backHome')}</Link></main>;
+  if (!room) return <main className="mobile-controller controller center"><h1>{error ?? t(lang, 'remoteConnecting')}</h1><Link to="/">{t(lang, 'backHome')}</Link></main>;
 
   const selected = GAMES.find((game) => game.id === room.selectedGameId);
   const gameFinished =
@@ -76,7 +76,7 @@ export function TvRemote() {
     } else socket.emit('tv:start-game');
   }
 
-  return <main className="controller remote-controller">
+  return <main className="mobile-controller controller remote-controller">
     <h1>{t(lang, 'tvRemote')}</h1>
     <p>{t(lang, 'roomLabel')} {room.code} · {t(lang, 'playersHeading', { count: room.players.length })}</p>
     <RoomThemeButton room={room} connected={connected} />
