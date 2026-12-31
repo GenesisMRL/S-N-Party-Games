@@ -502,3 +502,6 @@ a {
   box-shadow: 0 4px 14px var(--shadow);
 }
 :is(.ds-controller-main, .gr-controller-main, .tb-controller-main, .tv-playing.gr-tv-shell) { background: transparent; }
+
+.character-name { display: inline-flex; align-items: center; gap: .45rem; }
+.player-character { display: inline-block; flex: none; width: 1.65rem; height: 1.65rem; vertical-align: middle; }

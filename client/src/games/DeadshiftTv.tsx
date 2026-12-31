@@ -1,8 +1,7 @@
 import { t, type DeadshiftView, type Language, type Player, type RoomTheme } from '@sn-party-games/shared';
 import { DeadshiftArena } from './DeadshiftArena';
+import { Character, characterLook } from './Character';
 import './deadshift.css';
-
-const COLORS = ['#62d1e8', '#f4b65d', '#a8dd79', '#ed7e95', '#bd99ec', '#e9da75', '#75dbc1', '#f29267'];
 
 export function DeadshiftTv({ view, players, language: lang, theme }: { view: DeadshiftView; players: Player[]; language: Language; theme: RoomTheme }) {
   return (
@@ -14,11 +13,12 @@ export function DeadshiftTv({ view, players, language: lang, theme }: { view: De
       </header>
       {view.stage !== 'finished' && <DeadshiftArena view={view} players={players} theme={theme} />}
       <div className="ds-tv-players">
-        {view.players.filter((p) => p.connected).map((player, index) => (
-          <span key={player.id} style={{ borderColor: COLORS[index % COLORS.length] }}>
-            {players.find((p) => p.id === player.id)?.name}: ${player.money} · {Math.ceil(player.health)} HP
-          </span>
-        ))}
+        {view.players.filter((p) => p.connected).map((player) => {
+          const member = players.find((p) => p.id === player.id);
+          return <span key={player.id} className="character-name" style={{ borderColor: characterLook(member?.character).outfit }}>
+            <Character player={member} />{member?.name}: ${player.money} · {Math.ceil(player.health)} HP
+          </span>;
+        })}
       </div>
       {view.stage === 'finished' && (
         <div className="ds-result">

@@ -54,6 +54,8 @@ test('QR remote is separate from players and controls paused games', async () =>
     const joined = await remote.emitWithAck('remote:join', { code, token });
     assert.equal(joined.ok, true);
     assert.equal(joined.data.players.length, 2);
+    const characters = joined.data.players.map(({ character }) => character);
+    assert.ok(characters.every((character) => Number.isInteger(character) && character >= 0));
     assert.equal(joined.data.theme, 'night');
     assert.equal((await a.emitWithAck('tv:set-theme', 'day')).ok, false);
     assert.equal((await remote.emitWithAck('player:join', { roomCode: code, name: 'Remote' })).ok, false);
@@ -67,14 +69,19 @@ test('QR remote is separate from players and controls paused games', async () =>
     await state;
     const themed = nextState(a, (value) => value.phase === 'playing' && value.theme === 'day');
     assert.equal((await remote.emitWithAck('tv:set-theme', 'day')).ok, true);
-    assert.equal((await themed).game?.stage, 'theme-vote');
+    const briefing = await themed;
+    assert.equal(briefing.game?.stage, 'rules');
+    assert.deepEqual(briefing.players.map(({ character }) => character), characters);
+    assert.equal((await a.emitWithAck('tv:trivia-continue', 1)).ok, false);
     assert.equal((await remote.emitWithAck('tv:set-paused', true)).ok, true);
     assert.equal((await a.emitWithAck('player:vote', { index: 0 })).error, 'Game is paused.');
+    assert.equal((await remote.emitWithAck('tv:trivia-continue', 1)).error, 'Game is paused.');
     const reconnected = once(remote, 'connect');
     remote.io.engine.close();
     await reconnected;
     assert.equal(remote.recovered, true);
     assert.equal((await remote.emitWithAck('tv:set-paused', false)).ok, true);
+    assert.equal((await remote.emitWithAck('tv:trivia-continue', 1)).ok, true);
     assert.equal((await a.emitWithAck('player:vote', { index: 0 })).ok, true);
     state = nextState(tv, (value) => value.phase === 'lobby');
     remote.emit('tv:back-to-lobby');
@@ -115,13 +122,16 @@ test('QR remote is separate from players and controls paused games', async () =>
 });
 
 test('timed games preserve their remaining time while paused and resume the timer', async () => {
+  const trivia = new TriviaRoyale(['a', 'b'], 'en', () => {});
   const games = [
     new DoodleDuel(['a', 'b', 'c'], 'en', () => {}),
-    new TriviaRoyale(['a', 'b'], 'en', () => {}),
+    trivia,
     new ParanormalVillage(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], PARANORMAL_DEFAULT_SPECIALS, () => {}),
   ];
   try {
-    for (const game of games) { game.start(); game.setPaused(true); }
+    for (const game of games) game.start();
+    assert.equal(trivia.continueRules(1), null);
+    for (const game of games) game.setPaused(true);
     const remaining = games.map((game) => game.view().endsInMs);
     await delay(180);
     assert.deepEqual(games.map((game) => game.view().endsInMs), remaining);

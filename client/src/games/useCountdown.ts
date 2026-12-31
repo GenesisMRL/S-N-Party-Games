@@ -19,5 +19,5 @@ export function useCountdown(endsInMs: number | null): number | null {
     return () => clearInterval(id);
   }, [endAt, paused]);
 
-  return paused ? endsInMs : endAt === null ? null : Math.max(0, endAt - now);
+  return paused || endAt === null || endsInMs === null ? endsInMs : Math.max(0, Math.min(endsInMs, endAt - now));
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { DeadshiftView, Player, RoomTheme } from '@sn-party-games/shared';
+import { characterLook } from './Character';
 
 const COLORS = ['#62d1e8', '#f4b65d', '#a8dd79', '#ed7e95', '#bd99ec', '#e9da75', '#75dbc1', '#f29267'];
 
@@ -26,6 +27,8 @@ class Arena {
   private objects = new THREE.Group();
   private resources: (THREE.BufferGeometry | THREE.Material | THREE.Texture)[] = [];
   private labels = new Map<string, { sprite: THREE.Sprite; text: string; texture: THREE.CanvasTexture }>();
+  private characterMaterials = new Map<number, { outfit: THREE.Material; trim: THREE.Material; skin: THREE.Material }>();
+  private lastBullets = new Map<number, { x: number; y: number }>();
   private sectionKey = '';
   private latest: { view: DeadshiftView; players: Player[] } | null = null;
   private observer: ResizeObserver;
@@ -35,9 +38,14 @@ class Arena {
   private box = this.geometry(new THREE.BoxGeometry(1, 1, 1));
   private sphere = this.geometry(new THREE.SphereGeometry(1, 10, 8));
   private cylinder = this.geometry(new THREE.CylinderGeometry(1, 1, 1, 10));
+  private lightPool = this.geometry(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
   private materials = {
     asphalt: this.material('#333730'),
     road: this.material('#252a28'),
+    curb: this.material('#6f6a66'),
+    facade: this.material('#343939'),
+    roof: this.material('#282f30'),
+    window: this.material('#9b6b42', '#8e3d13'),
     marking: this.material('#756c4c'),
     debris: this.material('#555446'),
     blood: this.material('#572d29'),
@@ -48,7 +56,8 @@ class Arena {
     brute: this.material('#834c48'),
     turret: this.material('#9aaea4'),
     bullet: this.material('#ffe39a', '#b26b20'),
-    explosion: this.material('#ff8c35', '#a33208'),
+    explosion: this.material('#ffc369', '#e6570f'),
+    smoke: this.material('#52514c'),
     dead: this.material('#665b5b'),
     players: COLORS.map((color) => this.material(color)),
   };
@@ -56,14 +65,36 @@ class Arena {
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.scene.fog = this.fog;
     this.keyLight.position.set(-500, 1400, -800);
     this.scene.add(this.ambient, this.keyLight, this.ground, this.objects);
     const asphalt = this.createAsphalt();
     this.materials.asphalt.map = asphalt;
     this.materials.road.map = asphalt;
+    this.pool = this.createPool();
     this.observer = new ResizeObserver(() => this.render());
     this.observer.observe(canvas);
+  }
+
+  private pool: THREE.MeshBasicMaterial;
+
+  private createPool() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Unable to paint the arena lighting');
+    const falloff = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    falloff.addColorStop(0, '#ffd89ad9');
+    falloff.addColorStop(.4, '#f4a55752');
+    falloff.addColorStop(1, '#f4a55700');
+    ctx.fillStyle = falloff;
+    ctx.fillRect(0, 0, 64, 64);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .63 });
+    this.resources.push(map, material);
+    return material;
   }
 
   setTheme(theme: RoomTheme): void {
@@ -74,6 +105,7 @@ class Arena {
     this.ambient.color.set(night ? '#83b9cc' : '#c7e5d9');
     this.keyLight.color.set(night ? '#a7c7ed' : '#ffe0ae');
     this.keyLight.intensity = night ? 1.5 : 2.4;
+    this.pool.opacity = night ? .95 : .55;
     this.render();
   }
 
@@ -125,11 +157,45 @@ class Arena {
     if (key !== this.sectionKey) {
       this.sectionKey = key;
       this.ground.clear();
-      for (const section of view.map.sections.filter((s) => view.openSections.includes(s.id))) {
-        this.mesh(this.ground, this.box, this.materials.asphalt, section.x + section.width / 2, -8, section.y + section.height / 2, section.width, 16, section.height);
-        this.mesh(this.ground, this.box, this.materials.road, section.x + section.width / 2, 1, section.y + section.height / 2, section.width * 0.4, 2, section.height);
-        for (let z = section.y + 35; z < section.y + section.height - 30; z += 95) {
-          this.mesh(this.ground, this.box, this.materials.marking, section.x + section.width / 2, 3, z, 4, 1, 42);
+      const open = view.map.sections.filter((s) => view.openSections.includes(s.id));
+      for (const section of open) {
+        const x = section.x + section.width / 2;
+        const z = section.y + section.height / 2;
+        this.mesh(this.ground, this.box, this.materials.asphalt, x, -8, z, section.width, 16, section.height);
+        this.mesh(this.ground, this.box, this.materials.road, x, 1, z, 220, 2, section.height);
+        this.mesh(this.ground, this.box, this.materials.road, x, 1, z, section.width, 2, 175);
+        for (const alley of [-270, 270]) {
+          this.mesh(this.ground, this.box, this.materials.road, x + alley, 1, z, 76, 2, section.height);
+          for (const wing of [-1, 1]) {
+            this.mesh(this.ground, this.box, this.materials.curb, x + alley + wing * 44, 1.5, z, 9, 3, section.height);
+          }
+        }
+        for (let offset = -section.height / 2 + 38; offset < section.height / 2; offset += 87) {
+          if (Math.abs(offset) < 110) continue;
+          this.mesh(this.ground, this.box, this.materials.marking, x, 3, z + offset, 5, 1, 39);
+          this.mesh(this.ground, this.box, this.materials.marking, x + offset, 3, z, 37, 1, 4);
+        }
+        for (const side of [-1, 1]) {
+          for (let i = -4; i <= 4; i++) {
+            this.mesh(this.ground, this.box, this.materials.curb, x + i * 19, 3, z + side * 111, 9, 1, 26);
+          }
+          for (const row of [-315, -155, 155, 315]) {
+            const lightX = x + side * 120;
+            this.mesh(this.ground, this.lightPool, this.pool, lightX - side * 29, 4, z + row, 184, 1, 154);
+            this.mesh(this.ground, this.cylinder, this.materials.dark, lightX, 26, z + row, 2.5, 52, 2.5);
+            this.mesh(this.ground, this.box, this.materials.window, lightX - side * 8, 52, z + row, 18, 4, 7);
+          }
+          // Keep buildings beyond the walkable perimeter so they never block players or navigation.
+          const edge = x + side * section.width / 2;
+          if (!open.some((other) => other.y === section.y && other.x === section.x + side * section.width)) {
+            for (const [i, offset] of [-335, -175, 175, 335].entries()) {
+              const tall = 49 + (i * 13 + section.id.length * 7) % 38;
+              this.mesh(this.ground, this.box, this.materials.facade, edge + side * 56, tall / 2, z + offset, 108, tall, 121);
+              this.mesh(this.ground, this.box, this.materials.roof, edge + side * 56, tall, z + offset, 116, 5, 130);
+              for (let w = -1; w <= 1; w++) this.mesh(this.ground, this.box, this.materials.window, edge + side * 1.8, tall * .63, z + offset + w * 32, 1, 10, 15);
+              this.mesh(this.ground, this.box, this.materials.debris, edge + side * 72, tall + 8, z + offset, 28, 12, 31);
+            }
+          }
         }
         for (let i = 0; i < 50; i++) {
           const x = section.x + ((i * 173 + section.id.length * 91) % section.width);
@@ -143,7 +209,15 @@ class Arena {
     const usedLabels = new Set<string>();
     view.players.forEach((player, index) => {
       if (!player.connected) return;
-      const body = player.alive ? this.materials.players[index % COLORS.length] : this.materials.dead;
+      const member = players.find((p) => p.id === player.id);
+      const seed = member?.character ?? index;
+      const look = characterLook(seed);
+      let kit = this.characterMaterials.get(seed);
+      if (!kit) {
+        kit = { outfit: this.material(look.outfit), trim: this.material(look.trim), skin: this.material(look.skin) };
+        this.characterMaterials.set(seed, kit);
+      }
+      const body = player.alive ? kit.outfit : this.materials.dead;
       const figure = new THREE.Group();
       figure.position.set(player.x, 0, player.y);
       figure.rotation.y = -player.angle;
@@ -151,11 +225,13 @@ class Arena {
       this.mesh(figure, this.box, this.materials.dark, 0, 8, -7, 11, 16, 10);
       this.mesh(figure, this.box, this.materials.dark, 0, 8, 7, 11, 16, 10);
       this.mesh(figure, this.box, body, 0, 29, 0, 21, 28, 27);
-      this.mesh(figure, this.sphere, this.materials.skin, 0, 52, 0, 9, 9, 9);
+      this.mesh(figure, this.sphere, kit.skin, 0, 52, 0, 9, 9, 9);
+      this.mesh(figure, look.gear === 1 ? this.sphere : this.box, kit.trim, -2, 58, 0, 10, 5, 10);
+      this.mesh(figure, this.box, kit.trim, -10, 28, 0, 8, 20, 20);
       this.mesh(figure, this.box, body, 5, 31, -17, 15, 8, 7);
       this.mesh(figure, this.box, body, 5, 31, 17, 15, 8, 7);
       this.mesh(figure, this.box, this.materials.dark, 23, 32, 0, 28, 6, 6);
-      const name = players.find((p) => p.id === player.id)?.name ?? '?';
+      const name = member?.name ?? '?';
       const text = `${name}${player.alive ? '' : ' (down)'}  ${Math.ceil(player.health)} HP`;
       usedLabels.add(player.id);
       let label = this.labels.get(player.id);
@@ -202,10 +278,27 @@ class Arena {
       this.mesh(this.objects, this.box, this.materials.turret, turret.x, 10, turret.y, 24, 20, 24);
       this.mesh(this.objects, this.cylinder, this.materials.dark, turret.x, 25, turret.y, 8, 12, 8);
     }
-    for (const bullet of view.bullets) this.mesh(this.objects, this.sphere, this.materials.bullet, bullet.x, 18, bullet.y, 5, 5, 5);
+    for (const bullet of view.bullets) {
+      const previous = this.lastBullets.get(bullet.id);
+      const dx = previous ? bullet.x - previous.x : 0;
+      const dz = previous ? bullet.y - previous.y : 0;
+      const tracer = this.mesh(this.objects, this.box, this.materials.bullet, bullet.x - dx / 3, 18, bullet.y - dz / 3,
+        Math.max(5, Math.hypot(dx, dz) * .75), 2.4, 2.4);
+      tracer.rotation.y = -Math.atan2(dz, dx);
+    }
+    this.lastBullets = new Map(view.bullets.map((bullet) => [bullet.id, bullet]));
     for (const explosion of view.explosions) {
-      const radius = 150 * (1 - explosion.remainingMs / 800);
-      this.mesh(this.objects, this.sphere, this.materials.explosion, explosion.x, 15, explosion.y, radius, radius * 0.25, radius);
+      const life = 1 - explosion.remainingMs / 800;
+      const glow = Math.max(20, 290 * Math.sin(life * Math.PI));
+      this.mesh(this.objects, this.lightPool, this.pool, explosion.x, 4, explosion.y, glow, 1, glow);
+      for (let i = 0; i < 10; i++) {
+        const angle = i * 2.4;
+        const distance = life * (36 + (i * 17) % 102);
+        const size = (11 + i % 4 * 3) * Math.sin(life * Math.PI);
+        this.mesh(this.objects, this.sphere, life < .48 ? this.materials.explosion : this.materials.smoke,
+          explosion.x + Math.cos(angle) * distance, 6 + Math.sin(life * Math.PI) * (18 + i * 4),
+          explosion.y + Math.sin(angle) * distance, size, size, size);
+      }
     }
     this.render();
   }

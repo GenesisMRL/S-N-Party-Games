@@ -20,13 +20,13 @@ export class ReactionRace {
   private remaining: number | null = null;
 
   constructor(
-    players: Player[],
+    players: Pick<Player, 'id' | 'name'>[],
     private readonly onChange: () => void,
     private readonly random = Math.random,
     private readonly now = Date.now,
   ) {
-    this.racers = players.map((player) => ({
-      ...player, connected: true, distance: 0, status: 'waiting', reactionMs: null, movement: 0,
+    this.racers = players.map(({ id, name }) => ({
+      id, name, connected: true, distance: 0, status: 'waiting', reactionMs: null, movement: 0,
     }));
   }
 
@@ -34,15 +34,15 @@ export class ReactionRace {
     if (this.round === 0) this.beginRound();
   }
 
-  press(playerId: string, round: number, sawSignal: boolean): string | null {
+  press(playerId: string, round: number): string | null {
     if (this.paused) return 'Game is paused.';
-    if (round !== this.round || typeof sawSignal !== 'boolean') return 'That prompt has already ended.';
+    if (round !== this.round) return 'That prompt has already ended.';
     if (this.stage !== 'waiting' && this.stage !== 'signal') return 'Wait for the next prompt.';
     const racer = this.racers.find((entry) => entry.id === playerId && entry.connected);
     if (!racer) return 'You are not in the race.';
     if (racer.status !== 'waiting') return 'You already reacted to this prompt.';
 
-    if (this.stage === 'waiting' || !sawSignal) {
+    if (this.stage === 'waiting') {
       racer.status = 'early';
       racer.movement = -Math.min(FALSE_START_PENALTY, racer.distance);
       racer.distance += racer.movement;

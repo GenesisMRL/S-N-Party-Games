@@ -77,12 +77,14 @@ export const GAMES: GameInfo[] = [
 export interface Player {
   id: string;
   name: string;
+  character: number;
 }
 
 /** Acts of Trivia Royale: theme rounds, high-stakes bets, then the tower climb. */
 export type TriviaAct = 1 | 2 | 3;
 
 export type TriviaStage =
+  | 'rules'
   /** Act 1: players vote on the theme for the next 6 questions. */
   | 'theme-vote'
   /** Act 2: the theme is shown and players lock a bet before the question. */
@@ -186,6 +188,7 @@ export interface ClientToServerEvents {
   'tv:set-language': (language: Language, ack: (result: Result<null>) => void) => void;
   'tv:set-theme': (theme: RoomTheme, ack: (result: Result<null>) => void) => void;
   'tv:start-game': () => void;
+  'tv:trivia-continue': (act: TriviaAct, ack: (result: Result<null>) => void) => void;
   'tv:back-to-lobby': () => void;
   'player:join': (
     payload: { roomCode: string; name: string },
@@ -209,7 +212,7 @@ export interface ClientToServerEvents {
   'player:tower-fire': (input: TowerInput, ack: (result: Result<null>) => void) => void;
   'player:tower-jump': (ack: (result: Result<null>) => void) => void;
   'player:tower-buy': (item: TowerShopItem, ack: (result: Result<null>) => void) => void;
-  'player:reaction': (payload: { round: number; sawSignal: boolean }, ack: (result: Result<null>) => void) => void;
+  'player:reaction': (payload: { round: number }, ack: (result: Result<null>) => void) => void;
 }
 
 export interface ServerToClientEvents {

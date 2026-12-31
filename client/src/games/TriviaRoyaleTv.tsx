@@ -1,19 +1,51 @@
+import { useState } from 'react';
 import { t, type Language, type Player, type TranslationKey, type TriviaRoyaleView } from '@sn-party-games/shared';
+import { socket } from '../lib/socket';
+import { Character } from './Character';
 import { useCountdown } from './useCountdown';
 import './trivia-royale.css';
 
 const LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 export const ACT_KEYS: Record<number, TranslationKey> = { 1: 'actTheme', 2: 'actBet', 3: 'actTower' };
+const RULES = { 1: 'triviaRules1', 2: 'triviaRules2', 3: 'triviaRules3' } as const;
+
+export function TriviaClock({ remaining, lang }: { remaining: number | null; lang: Language }) {
+  if (remaining === null) return null;
+  const seconds = Math.ceil(remaining / 1000);
+  return <span className={`timer ${seconds <= 3 ? 'urgent' : ''}`} role="timer"
+    aria-label={t(lang, 'triviaSeconds', { seconds })}>{seconds}<small>s</small></span>;
+}
+
+export function TriviaRules({ view, lang, canContinue }: { view: TriviaRoyaleView; lang: Language; canContinue?: boolean }) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  return <section className="trivia-rules">
+    <span className="eyebrow">{t(lang, 'triviaPhaseRules')}</span>
+    <h2>{t(lang, ACT_KEYS[view.act])}</h2>
+    <p>{t(lang, RULES[view.act])}</p>
+    {canContinue === undefined ? <small>{t(lang, 'triviaWaitHost')}</small> :
+      <button className="btn primary" type="button" disabled={!canContinue || pending} onClick={() => {
+        setPending(true);
+        setError(null);
+        socket.timeout(4000).emit('tv:trivia-continue', view.act, (err, result) => {
+          setPending(false);
+          if (err) setError(t(lang, 'connectionExpired'));
+          else if (!result.ok) setError(result.error);
+        });
+      }}>{t(lang, 'triviaContinue')}</button>}
+    {error && <p className="error" role="alert">{error}</p>}
+  </section>;
+}
 
 interface Props {
   view: TriviaRoyaleView;
   players: Player[];
   language: Language;
+  canContinue: boolean;
 }
 
-export function TriviaRoyaleTv({ view, players, language: lang }: Props) {
+export function TriviaRoyaleTv({ view, players, language: lang, canContinue }: Props) {
   const remaining = useCountdown(view.endsInMs);
-  const seconds = remaining === null ? null : Math.ceil(remaining / 1000);
   const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? t(lang, 'someone');
   const ranked = [...players].sort((a, b) => (view.scores[b.id] ?? 0) - (view.scores[a.id] ?? 0));
 
@@ -23,6 +55,8 @@ export function TriviaRoyaleTv({ view, players, language: lang }: Props) {
       : t(lang, 'questionOf', { number: view.questionNumber, total: view.totalQuestions });
   const roundPart = view.act === 1 ? `${t(lang, 'roundOf', { round: view.round ?? 0, total: view.totalRounds })} · ` : '';
 
+  if (view.stage === 'rules') return <TriviaRules key={view.act} view={view} lang={lang} canContinue={canContinue} />;
+
   return (
     <div className="trivia">
       <div className="trivia-bar">
@@ -30,7 +64,7 @@ export function TriviaRoyaleTv({ view, players, language: lang }: Props) {
           {t(lang, ACT_KEYS[view.act])} · {roundPart}
           {counter}
         </span>
-        {seconds !== null && view.stage !== 'reveal' && <span className="timer">{seconds}</span>}
+        <TriviaClock remaining={remaining} lang={lang} />
       </div>
 
       {view.stage === 'finished' && <Finished view={view} nameOf={nameOf} ranked={ranked} lang={lang} />}
@@ -125,7 +159,7 @@ function Scoreboard({ view, nameOf, ranked, lang }: SubProps) {
         const note = view.eliminatedIds.includes(p.id) ? t(lang, 'fell') : view.leftIds.includes(p.id) ? t(lang, 'left') : '';
         return (
           <li key={p.id} className={out ? 'left' : ''}>
-            <span>{nameOf(p.id)}</span>
+            <span className="character-name"><Character player={p} />{nameOf(p.id)}</span>
             <small>{note}</small>
             <strong>{Math.round(view.scores[p.id] ?? 0)}</strong>
           </li>
@@ -150,7 +184,7 @@ function Deltas({ view, nameOf, ranked, lang }: SubProps) {
               : '';
         return (
           <li key={p.id}>
-            <span>{nameOf(p.id)}</span>
+            <span className="character-name"><Character player={p} />{nameOf(p.id)}</span>
             <small>{note}</small>
             <strong className={delta < 0 ? 'delta-neg' : delta > 0 ? 'delta-pos' : ''}>
               {delta > 0 ? `+${delta}` : delta}
@@ -183,7 +217,7 @@ function Towers({ view, nameOf, players, lang }: Omit<SubProps, 'ranked'> & { pl
             <div className="tower-track">
               <div className="tower-bar" style={{ height: `${pct}%` }} />
             </div>
-            <span className="tower-name">{nameOf(p.id)}</span>
+            <span className="tower-name"><Character player={p} />{nameOf(p.id)}</span>
           </div>
         );
       })}

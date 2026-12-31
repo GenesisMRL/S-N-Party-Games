@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { t, type Language, type Player, type TriviaRoyaleView } from '@sn-party-games/shared';
 import { useCountdown } from './useCountdown';
-import { ACT_KEYS } from './TriviaRoyaleTv';
+import { ACT_KEYS, TriviaClock, TriviaRules } from './TriviaRoyaleTv';
 import './trivia-royale.css';
 
 export type TriviaAction =
@@ -24,7 +24,6 @@ export function TriviaRoyaleController({ playerId, players, view, language: lang
   const [error, setError] = useState<string | null>(null);
   const [betInput, setBetInput] = useState('');
   const remaining = useCountdown(view.endsInMs);
-  const seconds = remaining === null ? null : Math.ceil(remaining / 1000);
 
   const run = async (action: TriviaAction) => {
     setError(null);
@@ -42,6 +41,8 @@ export function TriviaRoyaleController({ playerId, players, view, language: lang
       ? t(lang, 'questionOpen', { number: view.questionNumber })
       : t(lang, 'questionOf', { number: view.questionNumber, total: view.totalQuestions });
 
+  if (view.stage === 'rules') return <TriviaRules key={view.act} view={view} lang={lang} />;
+
   if (view.stage === 'finished') {
     const won = view.winnerIds.includes(playerId);
     return (
@@ -53,24 +54,24 @@ export function TriviaRoyaleController({ playerId, players, view, language: lang
     );
   }
 
-  if (isOut && view.act === 3) {
-    return (
-      <>
-        <p className="eyebrow">{t(lang, ACT_KEYS[3])}</p>
-        <h1>{t(lang, 'youFell')}</h1>
-        <p className="muted">{t(lang, 'spectate')}</p>
-      </>
-    );
-  }
-
   const header = (
     <div className="trivia-bar">
       <span>
         {t(lang, ACT_KEYS[view.act])} · {counter}
       </span>
-      {seconds !== null && view.stage !== 'reveal' && <span className="timer">{seconds}</span>}
+      <TriviaClock remaining={remaining} lang={lang} />
     </div>
   );
+
+  if (isOut && view.act === 3) {
+    return (
+      <>
+        {header}
+        <h1>{t(lang, 'youFell')}</h1>
+        <p className="muted">{t(lang, 'spectate')}</p>
+      </>
+    );
+  }
 
   if (view.stage === 'theme-vote') {
     const voted = view.votedIds.includes(playerId);

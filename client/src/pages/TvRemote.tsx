@@ -8,6 +8,7 @@ import {
 import { socket } from '../lib/socket';
 import { RoomThemeButton, useRoomTheme } from '../lib/roomTheme';
 import { ParanormalLobbySetup } from '../games/ParanormalTv';
+import { TriviaRules } from '../games/TriviaRoyaleTv';
 
 export function TvRemote() {
   const { code = '' } = useParams();
@@ -73,6 +74,7 @@ export function TvRemote() {
     {error && <p className="error" role="alert">{error}</p>}
     {room.phase === 'playing' ? <div className="stack">
       <h2>{room.paused ? t(lang, 'paused') : selected?.name}</h2>
+      {room.game?.stage === 'rules' && <TriviaRules key={room.game.act} view={room.game} lang={lang} canContinue={connected && !room.paused} />}
       <button className="btn primary" type="button" disabled={!connected} onClick={() => socket.emit('tv:set-paused', !room.paused, done)}>
         {t(lang, room.paused ? 'resume' : 'pause')}
       </button>

@@ -16,11 +16,11 @@
 .gr-results li { padding: .6rem; border-bottom: 1px solid var(--border); }
 .gr-results li span { float: right; color: var(--muted); }
 .gr-controller-main, .gr-controller { min-height: 100dvh; }
-.gr-controller { display: flex; flex-direction: column; padding: .7rem; }
+.gr-controller { display: flex; flex-direction: column; padding: clamp(.75rem, 3vw, 1.5rem); max-width: 50rem; margin-inline: auto; }
 .gr-controller-header { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .4rem; font-size: .8rem; }
 .gr-controller-header strong { color: var(--accent); letter-spacing: .15em; }
-.gr-phone-status { display: flex; justify-content: space-around; flex-wrap: wrap; gap: .4rem; padding: .8rem 0; }
-.gr-phone-status strong { color: var(--accent); }
+.gr-phone-status { display: grid; place-items: center; gap: .3rem; padding: .65rem; margin: .5rem 0; border-radius: .65rem; background: var(--grain), #1b303a; color: #f7e6be; font-variant-numeric: tabular-nums; min-height: 4rem; }
+.gr-speed b { font-size: 1.7rem; letter-spacing: .04em; }
 .gr-phone-actions { display: flex; justify-content: space-between; gap: .8rem; }
 .gr-phone-actions button, .gr-control { color: var(--text); background: var(--grain), var(--panel-raised); border: 2px solid var(--border); border-radius: .75rem; padding: .65rem; box-shadow: inset 0 -4px 0 var(--shadow); font: inherit; font-weight: 800; touch-action: none; user-select: none; -webkit-user-select: none; }
 .gr-phone-actions button { min-width: 6rem; }
@@ -28,17 +28,20 @@
 .gr-phone-actions button:last-child { color: #fff; background: var(--action); }
 .gr-phone-hint { margin: .6rem 0; color: var(--muted); font-size: .75rem; text-align: center; }
 .gr-driving { display: flex; flex: 1; align-items: end; justify-content: space-between; gap: 1rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
-.gr-steering { display: grid; width: 52%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-.gr-pedals { display: grid; width: 38%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.gr-steering { display: grid; width: 46%; gap: .6rem; }
+.gr-pedals { display: grid; width: 48%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .gr-control { min-width: 0; min-height: 5rem; padding: .3rem; font-size: clamp(.65rem, 2.4vw, 1rem); overflow-wrap: anywhere; }
 .gr-control.pressed { background: var(--panel-soft); border-color: var(--accent); }
-.gr-drift { grid-column: 1 / -1; min-height: 4.5rem; }
-.gr-gas { min-height: 10rem; color: var(--ok); background: var(--grain), var(--panel-soft); }
-.gr-brake { min-height: 10rem; color: var(--danger); }
+.gr-drift { min-height: 3rem; }
+.gr-gas, .gr-brake { min-height: min(10rem, 27dvh); color: #fff8df; border-color: #ffffff33; }
+.gr-gas { background: var(--grain), linear-gradient(#306454, #14332b); }
+.gr-brake { background: var(--grain), linear-gradient(#8e4936, #4a2a27); }
+.gr-gas.pressed, .gr-brake.pressed { color: var(--text); }
 .gr-phone-result { margin: auto; text-align: center; }
 .gr-phone-result h1 { color: var(--accent); }
 @media (orientation: landscape) and (max-height: 500px) {
-  .gr-driving { align-items: stretch; padding-bottom: .2rem; }
+  .gr-driving { align-items: end; padding-bottom: .2rem; }
+  .gr-steering { grid-template-columns: 1fr 1fr; align-items: end; }
   .gr-control, .gr-drift { min-height: 2.5rem; }
   .gr-gas, .gr-brake { min-height: 5rem; }
   .gr-phone-status { padding: .3rem 0; }

@@ -1,3 +1,4 @@
+import { Character } from './Character';
 import {
   PARANORMAL_SPECIALS,
   paranormalSetupError,
@@ -72,7 +73,7 @@ export function ParanormalTv({ view, players, language: lang }: Props) {
             .sort(([, a], [, b]) => b - a)
             .map(([id, count]) => (
               <li key={id}>
-                <span>{nameOf(id)}</span>
+                <span className="character-name"><Character player={players.find((p) => p.id === id)} />{nameOf(id)}</span>
                 <strong>{count}</strong>
               </li>
             ))}
@@ -91,7 +92,7 @@ export function ParanormalTv({ view, players, language: lang }: Props) {
           ].join(' ');
           return (
             <li key={id} className={classes}>
-              <strong>{nameOf(id)}</strong>
+              <strong className="character-name"><Character player={players.find((p) => p.id === id)} />{nameOf(id)}</strong>
               {isAlive ? (
                 <small>
                   {ready.has(id) && <span className="pv-tag">✓</span>}

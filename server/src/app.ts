@@ -175,6 +175,13 @@ io.on('connection', (socket: AppSocket) => {
     ack({ ok: true, data: null });
   });
 
+  socket.on('tv:trivia-continue', (act, ack) => {
+    const room = controlledRoom();
+    if (!room?.trivia) return ack({ ok: false, error: 'No Trivia Royale game is running.' });
+    const error = room.trivia.continueRules(act);
+    ack(error ? { ok: false, error } : { ok: true, data: null });
+  });
+
   socket.on('tv:select-game', (gameId) => {
     const room = controlledRoom();
     if (!room || room.phase !== 'lobby' || !findGame(gameId)) return;
@@ -415,10 +422,10 @@ io.on('connection', (socket: AppSocket) => {
   socket.on('player:reaction', (payload, ack) => {
     const room = rooms.findJoinedBy(socket.id);
     if (!room?.reactionRace) return ack({ ok: false, error: 'No Reaction Race is running.' });
-    if (!payload || !Number.isInteger(payload.round) || typeof payload.sawSignal !== 'boolean') {
+    if (!payload || !Number.isInteger(payload.round)) {
       return ack({ ok: false, error: 'Invalid reaction.' });
     }
-    const error = room.reactionRace.press(socket.id, payload.round, payload.sawSignal);
+    const error = room.reactionRace.press(socket.id, payload.round);
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
@@ -433,7 +440,8 @@ io.on('connection', (socket: AppSocket) => {
       return ack({ ok: false, error: `Name must be 1-${MAX_NAME_LENGTH} characters.` });
     }
 
-    room.players.set(socket.id, { id: socket.id, name: trimmed });
+    const character = room.players.get(socket.id)?.character ?? Math.floor(Math.random() * 0x1000000);
+    room.players.set(socket.id, { id: socket.id, name: trimmed, character });
     socket.join(room.code);
     ack({ ok: true, data: { playerId: socket.id, state: toRoomState(room) } });
     broadcastState(room);

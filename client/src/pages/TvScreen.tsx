@@ -17,6 +17,7 @@ import {
 import { socket } from '../lib/socket';
 import { RoomThemeButton, useRoomTheme } from '../lib/roomTheme';
 import { TriviaRoyaleTv } from '../games/TriviaRoyaleTv';
+import { Character } from '../games/Character';
 import { ParanormalLobbySetup, ParanormalTv } from '../games/ParanormalTv';
 import { DoodleTv } from '../games/DoodleTv';
 import { GunrunnersTv } from '../games/GunrunnersTv';
@@ -177,17 +178,17 @@ export function TvScreen() {
         {room.paranormal ? (
           <ParanormalTv view={room.paranormal} players={room.players} language={lang} />
         ) : room.game ? (
-          <TriviaRoyaleTv view={room.game} players={room.players} language={lang} />
+          <TriviaRoyaleTv view={room.game} players={room.players} language={lang} canContinue={connected && !room.paused} />
         ) : room.doodle ? (
           <DoodleTv view={room.doodle} players={room.players} language={lang} />
         ) : room.deadshift ? (
           <Suspense fallback={<p>{t(lang, 'dsLoading')}</p>}><DeadshiftTv view={room.deadshift} players={room.players} language={lang} theme={room.theme} /></Suspense>
         ) : room.gunrunners ? (
-          <GunrunnersTv view={room.gunrunners} language={lang} theme={room.theme} />
+          <GunrunnersTv view={room.gunrunners} players={room.players} language={lang} theme={room.theme} />
         ) : room.tower ? (
-          <TowerBlastersTv view={room.tower} language={lang} theme={room.theme} />
+          <TowerBlastersTv view={room.tower} players={room.players} language={lang} theme={room.theme} />
         ) : room.reactionRace ? (
-          <ReactionRaceTv view={room.reactionRace} language={lang} />
+          <ReactionRaceTv view={room.reactionRace} players={room.players} language={lang} paused={room.paused} />
         ) : (
           <div className="tv-center">
             <p className="eyebrow">{t(lang, 'nowPlaying')}</p>
@@ -230,7 +231,8 @@ export function TvScreen() {
         <ul className="player-list">
           {room.players.length === 0 && <li className="muted">{t(lang, 'waitingForPlayers')}</li>}
           {room.players.map((player) => (
-            <li key={player.id} className="chip">
+            <li key={player.id} className="chip character-name">
+              <Character player={player} />
               {player.name}
             </li>
           ))}

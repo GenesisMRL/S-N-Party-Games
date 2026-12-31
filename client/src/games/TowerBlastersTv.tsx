@@ -1,17 +1,59 @@
 import { useEffect, useRef } from 'react';
 import {
-  TOWER_CELL, TOWER_GRAVITY, TOWER_HEIGHT, TOWER_TEAM_COLORS, TOWER_WIDTH, t, towerShotSpeed, type Language, type RoomTheme, type TowerView,
+  TOWER_CELL, TOWER_GRAVITY, TOWER_HEIGHT, TOWER_TEAM_COLORS, TOWER_WIDTH, t, towerShotSpeed, type Language, type Player, type RoomTheme, type TowerView,
 } from '@sn-party-games/shared';
+import { Character, paintCharacter } from './Character';
+import { fitTowerCamera } from './tower-camera';
 import './tower-blasters.css';
 
-export function TowerBlastersTv({ view, language: lang, theme }: { view: TowerView; language: Language; theme: RoomTheme }) {
+const width = TOWER_WIDTH * TOWER_CELL;
+const height = TOWER_HEIGHT * TOWER_CELL;
+type Point = { x: number; y: number };
+
+function isSolid(terrain: string, x: number, y: number) {
+  if (x < 0 || x >= width || y < 0 || y >= height) return false;
+  const index = Math.floor(y / TOWER_CELL) * TOWER_WIDTH + Math.floor(x / TOWER_CELL);
+  return Boolean(terrain.charCodeAt(index >> 3) & (1 << (index & 7)));
+}
+
+function shotPreview(view: TowerView, player: Point & { id: string }, terrain: string): Point[] {
+  const angle = view.aim.angle * Math.PI / 180;
+  const speed = towerShotSpeed(view.aim.power);
+  const points: Point[] = [];
+  for (let i = 1; i <= 800; i++) {
+    const time = i / 100;
+    const travel = 18 + speed * time;
+    const point = { x: player.x + Math.cos(angle) * travel, y: player.y - Math.sin(angle) * travel + TOWER_GRAVITY / 2 * time * time };
+    if (point.x < 0 || point.x >= width || point.y >= height) {
+      points.push({ x: Math.max(0, Math.min(width, point.x)), y: Math.min(height, point.y) });
+      break;
+    }
+    if (isSolid(terrain, point.x, point.y) || view.players.some((other) =>
+      other.alive && (other.id !== player.id || time > .35) && Math.hypot(other.x - point.x, other.y - point.y) < 12)) {
+      points.push(point);
+      break;
+    }
+    if (i % 8 === 0) points.push(point);
+  }
+  return points;
+}
+
+export function TowerBlastersTv({ view, players, language: lang, theme }: { view: TowerView; players: Player[]; language: Language; theme: RoomTheme }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const ground = useRef<{ key: string; layer: HTMLCanvasElement } | null>(null);
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
-    const width = TOWER_WIDTH * TOWER_CELL;
-    const height = TOWER_HEIGHT * TOWER_CELL;
     const night = theme === 'night';
+    const terrain = atob(view.terrain);
+    const active = view.players.find((player) => player.id === view.activeId && player.alive);
+    const path = active && view.stage === 'turn' ? shotPreview(view, active, terrain) : [];
+    const subject = view.projectile ?? view.explosion;
+    const aim = path.at(-1);
+    const camera = fitTowerCamera(view.stage === 'finished' ? [] : [
+      ...(active ? [active] : []),
+      ...(subject ? [subject] : aim ? [aim, ...path.filter((_, i) => i % 4 === 0)] : []),
+    ]);
     const sky = ctx.createLinearGradient(0, 0, 0, height);
     sky.addColorStop(0, night ? '#112644' : '#55aec9');
     sky.addColorStop(1, night ? '#427581' : '#fff1be');
@@ -25,60 +67,73 @@ export function TowerBlastersTv({ view, language: lang, theme }: { view: TowerVi
       ctx.fillStyle = '#fff4d7b0';
       for (let i = 0; i < 42; i++) ctx.fillRect(i * 83 % width, (i * 43) % 200, i % 4 === 0 ? 2 : 1, 1);
     }
-    for (let layer = 0; layer < 2; layer++) {
-      ctx.fillStyle = night ? ['#315564', '#244957'][layer] : ['#7fb9af', '#4b9185'][layer];
+    for (let layer = 0; layer < 3; layer++) {
+      ctx.fillStyle = night ? ['#426581', '#315564', '#244957'][layer] : ['#a1c9bf', '#7fb9af', '#4b9185'][layer];
       ctx.beginPath(); ctx.moveTo(0, height);
       for (let x = 0; x <= width + 18; x += 18) {
-        ctx.lineTo(x, height * (.53 + layer * .12) + Math.cos(x * .011 + layer * 3) * 31 + Math.sin(x * .025) * 15);
+        const px = x + camera.x * (.08 + layer * .08);
+        ctx.lineTo(x, height * (.42 + layer * .13) + Math.cos(px * .011 + layer * 3) * 34 + Math.sin(px * .025) * 18);
       }
       ctx.lineTo(width, height); ctx.closePath(); ctx.fill();
     }
-    const terrain = atob(view.terrain);
-    for (let y = 0; y < TOWER_HEIGHT; y++) {
-      for (let x = 0; x < TOWER_WIDTH; x++) {
-        const index = y * TOWER_WIDTH + x;
-        if (!(terrain.charCodeAt(index >> 3) & (1 << (index & 7)))) continue;
-        const above = index - TOWER_WIDTH;
-        const surface = y === 0 || !(terrain.charCodeAt(above >> 3) & (1 << (above & 7)));
-        const px = x * TOWER_CELL, py = y * TOWER_CELL;
-        const fleck = (x * 7 + y * 11) % 17;
-        ctx.fillStyle = fleck < 3 ? '#9a7155' : (y + Math.floor(x / 8)) % 10 < 3 ? '#78513e' : '#866047';
-        ctx.fillRect(px, py, TOWER_CELL, TOWER_CELL);
-        if (surface) {
-          ctx.fillStyle = night ? '#4a896d' : '#73ae63';
-          ctx.fillRect(px, py, TOWER_CELL, Math.min(4, TOWER_CELL));
-          ctx.fillStyle = night ? '#76b38b' : '#b5d17b';
-          ctx.fillRect(px, py, TOWER_CELL, 1);
-        } else if (fleck === 7) {
-          ctx.fillStyle = '#d9ad7e66'; ctx.fillRect(px + 1, py + 1, 2, 1);
+    ctx.save();
+    ctx.scale(camera.scale, camera.scale);
+    ctx.translate(-camera.x, -camera.y);
+    const terrainKey = `${theme}:${view.terrain}`;
+    if (ground.current?.key !== terrainKey) {
+      const layer = document.createElement('canvas');
+      layer.width = width; layer.height = height;
+      const paint = layer.getContext('2d');
+      if (!paint) throw new Error('Unable to paint the Tower Blasters terrain');
+      const dirt = paint.createLinearGradient(0, 180, 0, height);
+      dirt.addColorStop(0, night ? '#854f4e' : '#b47c53');
+      dirt.addColorStop(1, night ? '#332c46' : '#503743');
+      for (let y = 0; y < TOWER_HEIGHT; y++) {
+        for (let x = 0; x < TOWER_WIDTH; x++) {
+          const px = x * TOWER_CELL, py = y * TOWER_CELL;
+          if (!isSolid(terrain, px, py)) continue;
+          const surface = !isSolid(terrain, px, py - 1);
+          const fleck = (x * 7 + y * 11) % 17;
+          paint.fillStyle = dirt;
+          paint.fillRect(px, py, TOWER_CELL, TOWER_CELL);
+          paint.fillStyle = (y + Math.floor(2 * Math.sin(x * .13))) % 9 < 3 ? '#e6ae792c' : '#2c1e3024';
+          paint.fillRect(px, py, TOWER_CELL, TOWER_CELL);
+          if (surface) {
+            paint.fillStyle = night ? '#42745f' : '#518655';
+            paint.fillRect(px, py, TOWER_CELL, 4);
+            paint.fillStyle = night ? '#7cad85' : '#bed985';
+            paint.fillRect(px, py, TOWER_CELL, 1);
+            if (fleck < 4) paint.fillRect(px + 4, py - 3, 2, 4);
+          } else if (fleck === 7) {
+            paint.fillStyle = '#eed2ac77'; paint.fillRect(px + 1, py + 2, 3, 2);
+          }
+          if (!isSolid(terrain, px - 1, py)) {
+            paint.fillStyle = '#281c3459'; paint.fillRect(px, py + 1, 2, TOWER_CELL - 1);
+          }
         }
       }
+      ground.current = { key: terrainKey, layer };
     }
+    ctx.drawImage(ground.current.layer, 0, 0);
     for (const coin of view.coins) {
       ctx.fillStyle = '#e9c95f';
       ctx.beginPath(); ctx.arc(coin.x, coin.y, 5, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#915514'; ctx.lineWidth = 1; ctx.stroke();
       ctx.fillStyle = '#fff2a1'; ctx.fillRect(coin.x - 1, coin.y - 3, 2, 5);
     }
-    const active = view.players.find((player) => player.id === view.activeId);
-    if (active && view.stage === 'turn' && active.alive) {
-      const angle = view.aim.angle * Math.PI / 180;
-      const speed = towerShotSpeed(view.aim.power);
-      ctx.fillStyle = '#fff4cd';
-      for (let i = 1; i <= 8; i++) {
-        const time = i * .12;
-        const x = active.x + Math.cos(angle) * (18 + speed * time);
-        const y = active.y - Math.sin(angle) * (18 + speed * time) + TOWER_GRAVITY / 2 * time * time;
-        ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
-      }
+    ctx.fillStyle = '#fff4cdb0';
+    for (const { x, y } of path) {
+      ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2); ctx.fill();
+    }
+    if (aim) {
+      ctx.strokeStyle = '#fff4cd'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(aim.x, aim.y, 9, 0, Math.PI * 2); ctx.stroke();
     }
     view.players.forEach((player, index) => {
       if (!player.alive) return;
       ctx.fillStyle = player.team === null ? TOWER_TEAM_COLORS[index % TOWER_TEAM_COLORS.length] : TOWER_TEAM_COLORS[player.team];
-      ctx.beginPath(); ctx.arc(player.x, player.y, 9, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#23353d'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = '#fbf3d9'; ctx.fillRect(player.x - 5, player.y - 4, 10, 4);
-      ctx.fillStyle = '#263841'; ctx.fillRect(player.x - 2, player.y - 4, 2, 3); ctx.fillRect(player.x + 2, player.y - 4, 2, 3);
+      ctx.beginPath(); ctx.ellipse(player.x, player.y + 7, 12, 3, 0, 0, Math.PI * 2); ctx.fill();
+      paintCharacter(ctx, player.x, player.y, 24, players.find((entry) => entry.id === player.id)?.character);
       if (player.shield) { ctx.strokeStyle = '#91eaff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(player.x, player.y, 14, 0, Math.PI * 2); ctx.stroke(); }
       if (player.id === view.activeId && view.stage === 'turn') {
         ctx.fillStyle = '#ffe27b'; ctx.beginPath(); ctx.moveTo(player.x, player.y - 20);
@@ -94,11 +149,17 @@ export function TowerBlastersTv({ view, language: lang, theme }: { view: TowerVi
       ctx.beginPath(); ctx.arc(view.projectile.x, view.projectile.y, 5, 0, Math.PI * 2); ctx.fill();
     }
     if (view.explosion) {
-      ctx.fillStyle = `rgba(255, 164, 60, ${view.explosion.remainingMs / 900})`;
+      const burst = ctx.createRadialGradient(view.explosion.x, view.explosion.y, 1, view.explosion.x, view.explosion.y, view.explosion.radius);
+      const alpha = view.explosion.remainingMs / 600;
+      burst.addColorStop(0, `rgba(255, 245, 180, ${alpha})`);
+      burst.addColorStop(.35, `rgba(255, 155, 67, ${alpha})`);
+      burst.addColorStop(1, 'rgba(144, 53, 38, 0)');
+      ctx.fillStyle = burst;
       ctx.beginPath(); ctx.arc(view.explosion.x, view.explosion.y, view.explosion.radius, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#ffec9e'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.strokeStyle = `rgba(255, 235, 153, ${alpha * .65})`; ctx.lineWidth = 3; ctx.stroke();
     }
-  }, [view, theme]);
+    ctx.restore();
+  }, [view, players, theme]);
   const current = view.players.find((player) => player.id === view.activeId);
   const winners = view.players.filter((player) => view.winnerIds.includes(player.id)).map((player) => player.name).join(', ');
   return <div className="tb-tv">
@@ -106,9 +167,9 @@ export function TowerBlastersTv({ view, language: lang, theme }: { view: TowerVi
       view.stage === 'turn' ? `${t(lang, 'tbTurn', { name: current?.name ?? '?' })} · ${(view.remainingMs / 1000).toFixed(1)}s` : t(lang, 'tbResolving')}</span></header>
     <canvas ref={canvas} width={TOWER_WIDTH * TOWER_CELL} height={TOWER_HEIGHT * TOWER_CELL} aria-label="Tower Blasters battlefield" />
     {view.stage === 'finished' && <h2>{winners ? t(lang, 'tbWinners', { names: winners }) : t(lang, 'tbDraw')}</h2>}
-    <div className="tb-roster">{view.players.map((player, index) => <span key={player.id}
+    <div className="tb-roster">{view.players.map((player, index) => <span key={player.id} className="character-name"
       style={{ borderColor: player.team === null ? TOWER_TEAM_COLORS[index % TOWER_TEAM_COLORS.length] : TOWER_TEAM_COLORS[player.team] }}>
-      {player.name} · {player.alive ? `${player.health} HP · ${player.coins}` : t(lang, 'tbOut')}
+      <Character player={players.find((entry) => entry.id === player.id)} />{player.name} · {player.alive ? `${player.health} HP · ${player.coins}` : t(lang, 'tbOut')}
     </span>)}</div>
   </div>;
 }

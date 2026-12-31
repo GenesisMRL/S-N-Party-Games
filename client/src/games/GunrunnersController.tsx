@@ -3,22 +3,20 @@ import {
   t, type GunrunnersInput, type GunrunnersItem, type GunrunnersView, type Language, type TranslationKey,
 } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
+import { Thumbstick } from './Thumbstick';
 import './gunrunners.css';
 
 const itemNames: Record<GunrunnersItem, TranslationKey> = {
   nitro: 'grNitro', rocket: 'grRocket', slick: 'grSlick', shield: 'grShield', pulse: 'grPulse',
 };
-type Control = 'left' | 'right' | 'accelerate' | 'brake' | 'drift';
-type HeldControls = Record<Control, boolean>;
+type Control = 'accelerate' | 'brake' | 'drift';
+const neutral = () => ({ steer: 0, accelerate: false, brake: false, drift: false });
 
-function emptyControls(): HeldControls {
-  return { left: false, right: false, accelerate: false, brake: false, drift: false };
-}
-
-function HoldButton({ label, className, disabled, onHold }: {
-  label: string; className: string; disabled: boolean; onHold: (held: boolean) => void;
+function HoldButton({ label, className, disabled, onHold, onSlide }: {
+  label: string; className: string; disabled: boolean; onHold: (held: boolean) => void; onSlide?: (up: boolean) => void;
 }) {
   const pointer = useRef<number | null>(null);
+  const startY = useRef(0);
   const [pressed, setPressed] = useState(false);
   const onHoldRef = useRef(onHold);
   onHoldRef.current = onHold;
@@ -47,9 +45,13 @@ function HoldButton({ label, className, disabled, onHold }: {
       if (pointer.current !== null) return;
       event.preventDefault();
       pointer.current = event.pointerId;
+      startY.current = event.clientY;
       event.currentTarget.setPointerCapture(event.pointerId);
       setPressed(true);
       onHold(true);
+    }}
+    onPointerMove={(event) => {
+      if (pointer.current === event.pointerId && onSlide) onSlide(startY.current - event.clientY >= 25);
     }}
     onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>{label}</button>;
 }
@@ -57,24 +59,21 @@ function HoldButton({ label, className, disabled, onHold }: {
 export function GunrunnersController({ playerId, view, language: lang }: {
   playerId: string; view: GunrunnersView; language: Language;
 }) {
-  const held = useRef<HeldControls>(emptyControls());
+  const held = useRef<GunrunnersInput>(neutral());
+  const pedalDrift = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const racer = view.racers.find((entry) => entry.id === playerId);
 
   function send() {
-    const buttons = held.current;
-    const input: GunrunnersInput = {
-      steer: Number(buttons.right) - Number(buttons.left),
-      accelerate: buttons.accelerate, brake: buttons.brake, drift: buttons.drift,
-    };
-    socket.volatile.emit('player:gunrunners-input', input);
+    socket.volatile.emit('player:gunrunners-input', { ...held.current, drift: held.current.drift || pedalDrift.current });
   }
 
   useEffect(() => {
     const timer = setInterval(send, 80);
     const stop = () => {
-      held.current = emptyControls();
-      socket.emit('player:gunrunners-input', { steer: 0, accelerate: false, brake: false, drift: false });
+      held.current = neutral();
+      pedalDrift.current = false;
+      socket.emit('player:gunrunners-input', held.current);
     };
     window.addEventListener('blur', stop);
     document.addEventListener('visibilitychange', stop);
@@ -112,24 +111,29 @@ export function GunrunnersController({ playerId, view, language: lang }: {
       {view.stage !== 'finished' && <p>{t(lang, 'grWaiting')}</p>}
     </div> : <>
       <div className="gr-phone-status">
-        <span>{view.stage === 'countdown' ? `${t(lang, 'grGetReady')} · ${Math.ceil(view.countdownMs / 1000)}` : `${Math.round(racer.speed)} km/h`}</span>
-        <strong>{racer.item ? t(lang, itemNames[racer.item]) : t(lang, 'grNoItem')}</strong>
+        <span className="gr-speed">{view.stage === 'countdown' ? `${t(lang, 'grGetReady')} · ${Math.ceil(view.countdownMs / 1000)}` : <><b>{Math.round(racer.speed)}</b> km/h</>}</span>
         {racer.driftCharge >= 700 && <span>{t(lang, 'grDriftReady')}</span>}
       </div>
       <div className="gr-phone-actions">
         <button type="button" onClick={() => act('recover')} disabled={view.stage !== 'racing'}>{t(lang, 'grRecover')}</button>
-        <button type="button" onClick={() => act('item')} disabled={!racer.item || view.stage !== 'racing'}>{t(lang, 'grUse')}</button>
+        <button type="button" className="gr-item" onClick={() => act('item')} disabled={!racer.item || view.stage !== 'racing'}>{racer.item ? `${t(lang, 'grUse')} · ${t(lang, itemNames[racer.item])}` : t(lang, 'grNoItem')}</button>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <p className="gr-phone-hint">{t(lang, view.stage === 'countdown' ? 'grStartHint' : 'grHint')}</p>
       <div className="gr-driving">
         <div className="gr-steering">
-          <HoldButton className="gr-left" label={`◀ ${t(lang, 'grLeft')}`} disabled={disabled} onHold={(down) => change('left', down)} />
-          <HoldButton className="gr-right" label={`${t(lang, 'grRight')} ▶`} disabled={disabled} onHold={(down) => change('right', down)} />
+          <Thumbstick axis="horizontal" icon="↔" label={t(lang, 'grSteer')} onChange={(x) => { held.current.steer = x; send(); }} />
           <HoldButton className="gr-drift" label={t(lang, 'grDrift')} disabled={disabled} onHold={(down) => change('drift', down)} />
         </div>
         <div className="gr-pedals">
-          <HoldButton className="gr-gas" label={t(lang, 'grAccelerate')} disabled={disabled} onHold={(down) => change('accelerate', down)} />
+          <HoldButton className="gr-gas" label={t(lang, 'grAccelerate')} disabled={disabled} onHold={(down) => {
+            if (!down) pedalDrift.current = false;
+            change('accelerate', down);
+          }} onSlide={(up) => {
+            if (pedalDrift.current === up) return;
+            pedalDrift.current = up;
+            send();
+          }} />
           <HoldButton className="gr-brake" label={t(lang, 'grBrake')} disabled={disabled} onHold={(down) => change('brake', down)} />
         </div>
       </div>

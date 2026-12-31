@@ -35,7 +35,10 @@ test('turns time out and only the active player can move or shoot', () => {
   game.setInput('b', { ...shot, move: 1 });
   game.advance(500);
   assert.equal(game.view().players[1].x, x);
-  game.advance(TOWER_TURN_MS - 500);
+  game.advance(19_499);
+  assert.equal(game.view().activeId, 'a');
+  assert.equal(game.view().remainingMs, 1);
+  game.advance(1);
   assert.equal(game.view().activeId, 'b');
   assert.equal(game.view().remainingMs, TOWER_TURN_MS);
 });

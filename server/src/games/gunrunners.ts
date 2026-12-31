@@ -51,7 +51,7 @@ export class Gunrunners {
   private paused = false;
   private lastTick = 0;
 
-  constructor(players: Player[], private readonly onChange: () => void, private readonly random = Math.random) {
+  constructor(players: Pick<Player, 'id' | 'name'>[], private readonly onChange: () => void, private readonly random = Math.random) {
     this.racers = players.map((player, index) => ({
       ...player, distance: -Math.floor(index / 4) * 55, lane: (index % 4 - 1.5) * 50,
       speed: 0, position: index + 1, lap: 1, connected: true, finishedAt: null, dnf: false,

@@ -47,9 +47,44 @@ test('Trivia Royale theme rounds contain six questions', () => {
   const game = new TriviaRoyale(['a', 'b'], 'en', () => {});
   try {
     game.start();
+    assert.equal(game.continueRules(1), null);
     assert.equal(game.vote('a', 0), null);
     assert.equal(game.vote('b', 0), null);
     assert.equal(game.view().totalQuestions, 6);
     assert.equal(Reflect.get(game, 'roundQueue').length, 5);
+  } finally { game.dispose(); }
+});
+
+test('all Trivia acts wait at untimed rules and the final act opens a ten-second question', () => {
+  const game = new TriviaRoyale(['a', 'b'], 'en', () => {});
+  const next = () => Reflect.get(game, 'afterReveal').call(game);
+  const checkRules = (act: 1 | 2 | 3) => {
+    const view = game.view();
+    assert.equal(view.act, act);
+    assert.equal(view.stage, 'rules');
+    assert.equal(view.endsInMs, null);
+    assert.equal(view.question, null);
+    assert.equal(view.reveal, null);
+    assert.ok(game.answer('a', 0));
+    assert.equal(game.continueRules(act), null);
+    assert.ok(game.continueRules(act));
+  };
+  try {
+    game.start();
+    checkRules(1);
+    for (let round = 0; round < 3; round++) {
+      game.vote('a', 0);
+      game.vote('b', 0);
+      for (let i = 0; i < 6; i++) next();
+    }
+    checkRules(2);
+    assert.equal(game.view().stage, 'bet');
+    for (let i = 0; i < 6; i++) next();
+    checkRules(3);
+    const question = game.view();
+    assert.equal(question.stage, 'question');
+    assert.ok(question.endsInMs !== null && question.endsInMs > 9900 && question.endsInMs <= 10_000);
+    assert.equal(game.answer('a', 0), null);
+    assert.equal(game.view().stage, 'question');
   } finally { game.dispose(); }
 });

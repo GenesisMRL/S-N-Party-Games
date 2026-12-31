@@ -1,6 +1,7 @@
 import { t, type DoodleDuelView, type Language, type Player } from '@sn-party-games/shared';
 import { useCountdown } from './useCountdown';
 import { DoodleBoard } from './DoodleBoard';
+import { Character } from './Character';
 import './doodle.css';
 
 interface Props {
@@ -108,7 +109,7 @@ export function DoodleTv({ view, players, language: lang }: Props) {
         <strong>{t(lang, 'doodleScores')}</strong>
         {scoreRows.map((player) => (
           <span key={player.id} className={`chip ${view.ejectedIds.includes(player.id) ? 'out' : ''}`}>
-            {player.name} · {view.scores[player.id] ?? 0}
+            <span className="character-name"><Character player={player} />{player.name}</span> · {view.scores[player.id] ?? 0}
           </span>
         ))}
       </div>

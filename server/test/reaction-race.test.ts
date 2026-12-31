@@ -14,24 +14,24 @@ test('faster reactions travel further and false starts lock the racer out', () =
     game.start();
     call(game, 'showSignal');
     now += 100;
-    assert.equal(game.press('a', 1, true), null);
+    assert.equal(game.press('a', 1), null);
     now += 1100;
-    assert.equal(game.press('b', 1, true), null);
+    assert.equal(game.press('b', 1), null);
     const first = game.view();
     assert.equal(first.stage, 'result');
     assert.ok(first.racers[0].distance > first.racers[1].distance);
     assert.equal(first.racers[0].reactionMs, 100);
     call(game, 'beginRound');
-    assert.equal(game.press('a', 2, true), null);
+    assert.equal(game.press('a', 2), null);
     const afterEarly = game.view().racers[0];
     assert.equal(afterEarly.status, 'early');
     assert.equal(afterEarly.distance, first.racers[0].distance - FALSE_START_PENALTY);
-    assert.ok(game.press('a', 2, true));
+    assert.ok(game.press('a', 2));
     call(game, 'showSignal');
-    assert.equal(game.press('b', 2, false), null);
-    assert.equal(game.view().racers[1].status, 'early');
+    assert.equal(game.press('b', 2), null);
+    assert.equal(game.view().racers[1].status, 'reacted');
     assert.equal(game.view().stage, 'result');
-    assert.ok(game.press('b', 1, true));
+    assert.ok(game.press('b', 1));
   } finally { game.dispose(); }
 });
 
@@ -40,11 +40,11 @@ test('late reactions miss and scores never go below zero', () => {
   const game = new ReactionRace(players, () => {}, () => 0, () => now);
   try {
     game.start();
-    game.press('a', 1, false);
+    game.press('a', 1);
     assert.equal(game.view().racers[0].distance, 0);
     call(game, 'showSignal');
     now += REACTION_WINDOW_MS;
-    assert.equal(game.press('b', 1, true), 'Too late for this prompt.');
+    assert.equal(game.press('b', 1), 'Too late for this prompt.');
     assert.equal(game.view().racers[1].status, 'missed');
     assert.equal(game.view().stage, 'result');
   } finally { game.dispose(); }
@@ -58,15 +58,15 @@ test('four scenarios rotate and the first racer across the line wins', () => {
     while (game.view().stage !== 'finished' && game.view().round <= 10) {
       const state = game.view();
       scenarios.add(state.scenario);
-      assert.equal(game.press('b', state.round, false), null);
+      assert.equal(game.press('b', state.round), null);
       call(game, 'showSignal');
-      assert.equal(game.press('a', state.round, true), null);
+      assert.equal(game.press('a', state.round), null);
       if (game.view().stage !== 'finished') call(game, 'beginRound');
     }
     assert.deepEqual([...scenarios], ['start', 'brake', 'shift', 'dodge']);
     assert.equal(game.view().winnerId, 'a');
     assert.equal(game.view().racers[0].distance, REACTION_RACE_DISTANCE);
-    assert.ok(game.press('b', game.view().round, true));
+    assert.ok(game.press('b', game.view().round));
   } finally { game.dispose(); }
 });
 
@@ -87,10 +87,10 @@ test('pause excludes elapsed time from reactions and freezes the scheduled cue',
     now += 100;
     game.setPaused(true);
     now += 5000;
-    assert.equal(game.press('a', 1, true), 'Game is paused.');
+    assert.equal(game.press('a', 1), 'Game is paused.');
     game.setPaused(false);
     now += 150;
-    assert.equal(game.press('a', 1, true), null);
+    assert.equal(game.press('a', 1), null);
     assert.equal(game.view().racers[0].reactionMs, 250);
   } finally { game.dispose(); }
 });
@@ -99,7 +99,7 @@ test('disconnected racers no longer block a prompt or leave a race running empty
   const game = new ReactionRace(players, () => {}, () => 0, () => 0);
   try {
     game.start();
-    game.press('b', 1, false);
+    game.press('b', 1);
     call(game, 'showSignal');
     game.removePlayer('a');
     assert.equal(game.view().stage, 'result');

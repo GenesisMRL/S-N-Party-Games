@@ -36,7 +36,10 @@
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: .75rem;
+  padding: clamp(.75rem, 3vw, 1.5rem);
+  max-width: 50rem;
+  margin-inline: auto;
+  background: var(--grain), radial-gradient(ellipse at 50% 20%, #324745, #111b20 68%);
 }
 
 .ds-actions { display: flex; justify-content: space-between; gap: .4rem; }
@@ -50,13 +53,22 @@
   font-weight: bold;
 }
 .ds-actions button:disabled, .ds-shop button:disabled { opacity: .4; }
+.ds-actions button { min-height: 3.2rem; flex: 1; padding-inline: .35rem; touch-action: manipulation; }
+.ds-actions button span { margin-right: .25rem; }
+.ds-actions button:first-child { color: #fff3e7; background: #743b2d; }
+.ds-actions button:last-child { color: #e8ffe9; background: #285447; }
 .ds-status { display: grid; gap: .3rem; text-align: center; padding: 1rem .25rem; }
+.ds-health { display: grid; justify-items: center; gap: .2rem; }
+.ds-health meter { width: min(65%, 17rem); height: .85rem; }
 .ds-status strong { color: var(--accent); }
-.ds-hint { color: var(--muted); text-align: center; font-size: .8rem; }
+.ds-hint { color: #c1d2cd; text-align: center; font-size: .8rem; }
 .ds-sticks { display: flex; justify-content: space-around; align-items: end; gap: .5rem; flex: 1; padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
-.ds-stick-wrap { display: flex; flex-direction: column; align-items: center; gap: .5rem; font-size: .7rem; font-weight: bold; color: var(--muted); }
-.ds-stick { width: min(38vw, 180px); aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--border); background: repeating-radial-gradient(circle, transparent 0 16px, var(--shadow) 17px 18px), var(--panel-soft); display: grid; place-items: center; touch-action: none; user-select: none; box-shadow: inset 0 0 16px var(--shadow); }
-.ds-stick-knob { width: 40%; aspect-ratio: 1; border-radius: 50%; background: var(--panel-raised); border: 4px solid var(--border); box-shadow: 0 4px 8px var(--shadow); pointer-events: none; }
 .ds-shop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; overflow-y: auto; padding-bottom: 2rem; }
 .ds-shop h3 { grid-column: 1 / -1; margin: .8rem 0 0; color: var(--accent); text-align: left; }
 .ds-shop button { text-align: left; font-size: .9rem; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .ds-controller { padding-block: .35rem; }
+  .ds-status { padding: .35rem .25rem; grid-template-columns: repeat(2, 1fr); align-items: center; }
+  .ds-hint { margin: .25rem; }
+  .ds-sticks { padding-bottom: .35rem; }
+}

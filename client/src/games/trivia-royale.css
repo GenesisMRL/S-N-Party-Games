@@ -14,12 +14,36 @@
   color: #aab;
 }
 
-.trivia .timer {
+.trivia-bar .timer {
+  display: inline-flex;
+  justify-content: center;
+  align-items: baseline;
+  flex: none;
+  min-width: 3.3ch;
+  padding: .2rem .55rem;
+  margin-left: .5rem;
+  border: 1px solid #dfa46b88;
+  border-radius: .65rem;
+  background: #102731;
   font-variant-numeric: tabular-nums;
-  font-size: 2.5rem;
-  font-weight: 700;
-  color: #ff5a6e;
+  font-size: clamp(1.35rem, 3vw, 2.5rem);
+  font-weight: 800;
+  color: #ffe3a9;
 }
+.trivia-bar .timer small { font-size: .55em; margin-inline-start: .15em; }
+.trivia-bar .timer.urgent { background: #902f29; border-color: #efac83; }
+.trivia-rules {
+  max-width: 55rem;
+  margin: clamp(.5rem, 4vw, 3rem) auto;
+  padding: clamp(1.15rem, 5vw, 3.25rem);
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
+  background: var(--grain), var(--panel-raised);
+  box-shadow: 0 10px 24px var(--shadow);
+}
+.trivia-rules h2 { font-size: clamp(1.6rem, 4vw, 3.6rem); margin: .45rem 0; line-height: 1.1; }
+.trivia-rules p { font-size: clamp(1rem, 2.2vw, 1.55rem); line-height: 1.55; }
+.tower-name .player-character { display: block; margin: .2rem auto; }
 
 .trivia-question {
   font-size: clamp(1.8rem, 4vw, 3rem);

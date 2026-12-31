@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   DEADSHIFT_COSTS, DEADSHIFT_MAX_UPGRADE, DEADSHIFT_WEAPONS, t,
   type DeadshiftAction, type DeadshiftInput, type DeadshiftUpgrade, type DeadshiftView,
   type DeadshiftWeapon, type Language, type TranslationKey,
 } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
+import { Thumbstick } from './Thumbstick';
 import './deadshift.css';
 
 const weaponNames: Record<DeadshiftWeapon, TranslationKey> = {
@@ -13,42 +14,6 @@ const weaponNames: Record<DeadshiftWeapon, TranslationKey> = {
 const upgradeNames: Record<DeadshiftUpgrade, TranslationKey> = {
   damage: 'dsDamage', fireRate: 'dsFireRate', reload: 'dsReload', magazine: 'dsMagazine',
 };
-
-function Stick({ label, onChange }: { label: string; onChange: (x: number, y: number) => void }) {
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-  const pointer = useRef<number | null>(null);
-  function update(event: PointerEvent<HTMLDivElement>) {
-    const rect = event.currentTarget.getBoundingClientRect();
-    let x = (event.clientX - rect.left - rect.width / 2) / (rect.width * 0.4);
-    let y = (event.clientY - rect.top - rect.height / 2) / (rect.height * 0.4);
-    const length = Math.hypot(x, y);
-    if (length > 1) { x /= length; y /= length; }
-    setPosition({ x, y });
-    onChange(x, y);
-  }
-  function release(event: PointerEvent<HTMLDivElement>) {
-    if (pointer.current !== event.pointerId) return;
-    pointer.current = null;
-    setPosition({ x: 0, y: 0 });
-    onChange(0, 0);
-  }
-  return (
-    <div className="ds-stick-wrap">
-      <div className="ds-stick" role="application" aria-label={label}
-        onPointerDown={(event) => {
-          if (pointer.current !== null) return;
-          pointer.current = event.pointerId;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          update(event);
-        }}
-        onPointerMove={(event) => { if (pointer.current === event.pointerId) update(event); }}
-        onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
-        <div className="ds-stick-knob" style={{ transform: `translate(${position.x * 40}px, ${position.y * 40}px)` }} />
-      </div>
-      <span>{label}</span>
-    </div>
-  );
-}
 
 export function DeadshiftController({ playerId, view, language: lang }: { playerId: string; view: DeadshiftView; language: Language }) {
   const [shop, setShop] = useState(false);
@@ -85,16 +50,17 @@ export function DeadshiftController({ playerId, view, language: lang }: { player
   return (
     <div className="ds-controller">
       <div className="ds-actions">
-        <button type="button" onClick={() => run({ type: 'grenade' })} disabled={disabled || player.grenades === 0}>{t(lang, 'dsGrenade')} · {player.grenades}</button>
+        <button type="button" onClick={() => run({ type: 'grenade' })} disabled={disabled || player.grenades === 0}><span aria-hidden="true">✹</span>{t(lang, 'dsGrenade')} <b>{player.grenades}</b></button>
         <button type="button" onClick={() => {
           input.current = { moveX: 0, moveY: 0, aimX: 0, aimY: 0 };
           setShop(!shop);
         }}>{t(lang, shop ? 'dsClose' : 'dsShop')}</button>
-        <button type="button" onClick={() => run({ type: 'heal' })} disabled={disabled || player.medkits === 0}>{t(lang, 'dsHeal')} · {player.medkits}</button>
+        <button type="button" onClick={() => run({ type: 'heal' })} disabled={disabled || player.medkits === 0}><span aria-hidden="true">✚</span>{t(lang, 'dsHeal')} <b>{player.medkits}</b></button>
       </div>
       <div className="ds-status">
         <b>{t(lang, 'dsRound', { round: view.round })} {view.stage === 'break' && ` · ${Math.ceil(view.breakMs / 1000)}s`}</b>
-        <span>{t(lang, 'dsHealth')}: {Math.ceil(player.health)} · {t(lang, 'dsArmor')}: {Math.ceil(player.armor)} · ${player.money}</span>
+        <label className="ds-health">{t(lang, 'dsHealth')} {Math.ceil(player.health)} <meter min={0} max={100} value={player.health} /></label>
+        <span>{t(lang, 'dsArmor')}: {Math.ceil(player.armor)} · ${player.money}</span>
         <span>{t(lang, weaponNames[player.weapon])} · {player.reloading ? t(lang, 'dsReloading') : `${t(lang, 'dsAmmo')}: ${player.ammo}`}</span>
         {!player.alive && view.stage !== 'finished' && <strong>{t(lang, 'dsDown')}</strong>}
         {view.stage === 'finished' && <strong>{t(lang, 'dsWiped')} · {t(lang, 'dsSurvived', { rounds: view.roundsSurvived })}</strong>}
@@ -126,12 +92,12 @@ export function DeadshiftController({ playerId, view, language: lang }: { player
             <button key={section.id} disabled={disabled} onClick={() => run({ type: 'open', sectionId: section.id })}>{section.name} · ${section.cost}</button>
           ))}
         </div>
-      ) : (
+      ) : !disabled && (
         <>
           <p className="ds-hint">{t(lang, 'dsInstructions')}</p>
           <div className="ds-sticks">
-            <Stick label={t(lang, 'dsMove')} onChange={(x, y) => { input.current.moveX = x; input.current.moveY = y; }} />
-            <Stick label={t(lang, 'dsAim')} onChange={(x, y) => { input.current.aimX = x; input.current.aimY = y; }} />
+            <Thumbstick icon="✥" label={t(lang, 'dsMove')} onChange={(x, y) => { input.current.moveX = x; input.current.moveY = y; }} />
+            <Thumbstick icon="⊕" label={t(lang, 'dsAim')} onChange={(x, y) => { input.current.aimX = x; input.current.aimY = y; }} />
           </div>
         </>
       )}

@@ -50,15 +50,17 @@ Netlify closes WebSocket connections after 30 minutes on the Free plan. The app 
 
 Games are listed in `GAMES` in [shared/src/index.ts](shared/src/index.ts). A game with no implementation shows a placeholder when started.
 
+Each player gets a randomly generated character on joining. The TV uses it in the lobby and in game portraits, figures, and vehicle cockpits.
+
 ### Trivia Royale
 
-Everyone answers multiple-choice questions on their phone. The game has three acts.
+Everyone answers multiple-choice questions on their phone. The TV and phones show the rules before each of the three acts. The TV host or paired remote starts the act, and a countdown appears on both screens for timed stages.
 
 **Act 1: Theme rounds.** Three rounds of 6 questions each. At the start of each round, players vote on a theme from three options (most votes wins, ties are random). Correct answers score 500–1000 points, more for answering faster. A wrong answer or no answer scores 0. Nobody is eliminated.
 
 **Act 2: High stakes.** Six random questions. Before each question, only its theme is shown, and each player bets any whole number of points they have (up to their full score). A correct answer doubles the bet. A wrong answer or no answer loses the bet.
 
-**Act 3: The tower.** Each player's tower is as tall as their points. Random questions follow with no question cap. Every question has a fixed 5-second answer window. While it is open, every tower slowly shrinks, and a wrong answer knocks an extra 10% off the answerer's tower. The window ends early only when every player still in the game has answered. The fastest correct answerer picks another tower to topple (-15%).
+**Act 3: The tower.** Each player's tower is as tall as their points. Random questions follow with no question cap. Every question has a 10-second answer window. While it is open, each tower slowly shrinks until its owner answers, and a wrong answer knocks an extra 10% off the answerer's tower. The window ends early only when every player still in the game has answered. The fastest correct answerer picks another tower to topple (-15%).
 
 After each question, any tower below 1 point falls and that player is out. If every tower falls on the same question, the tallest tower before that question survives (ties are broken at random). The game ends when one tower is left standing, and that player wins. Players who leave mid-game keep their score and stop playing.
 
@@ -93,7 +95,7 @@ Timers are the engine's defaults, not from the spec: 30s per turn, 60s discussio
 
 ### DeadShift
 
-Two to eight players fight endless, increasingly difficult waves in a Three.js 3D arena on the TV. The host enters a team name in the lobby. On each phone, the left stick moves and the right stick aims and fires; the top buttons use a grenade or health kit. Weapons reload automatically and have unlimited reserve ammunition. The TV browser needs WebGL.
+Two to eight players fight endless, increasingly difficult waves in a Three.js 3D arena on the TV. Quarantine District has lit intersections, service alleys, and industrial buildings along the perimeter. The host enters a team name in the lobby. On each phone, drag the left stick to move and the right stick to aim and fire; the top buttons use a grenade or health kit. Weapons reload automatically and have unlimited reserve ammunition. The TV browser needs WebGL.
 
 Kills pay the player who made them (including kills by their sentries). The phone shop is available throughout the game: buy weapons, grenades, health kits, armor or sentries; upgrade the equipped weapon's damage, fire rate, reload speed or magazine; and purchase adjacent map sections. Sentries are placed at the buyer's current position. Weapon upgrades apply only to that weapon.
 
@@ -107,7 +109,7 @@ Game logic is in [server/src/games/deadshift.ts](server/src/games/deadshift.ts);
 
 Two to twenty players battle on a randomly generated, destructible landscape. The TV host selects free-for-all or 2–4 teams; in team mode every player picks a team on their phone and each team needs at least one player. Turns alternate between teams where possible.
 
-The active player has 10 seconds to move, jump, aim and fire one shot. Firing ends the turn after the projectile and falling players settle; running out of time skips the shot. Explosions damage players and terrain, cause knockback and can send players falling. Friendly fire is enabled. The last surviving player or team wins; if nobody survives, the game is a draw.
+The active player has 20 seconds to move, jump, aim and fire one shot. The TV frames the active player and estimated shot path, then follows the projectile. Firing ends the turn after the projectile and falling players settle; running out of time skips the shot. Explosions damage players and terrain, cause knockback and can send players falling. Friendly fire is enabled. The last surviving player or team wins; if nobody survives, the game is a draw.
 
 Collect coins by moving over them; eliminating an opponent awards 30 coins. Wallets are personal in free-for-all and shared by teammates in team mode. Every wallet starts with 30 coins. All surviving players can use their phones to shop at any time: grenades and heavy shells add single-use ammunition, while health kits and shields apply immediately. The basic launcher has unlimited ammunition.
 
@@ -115,7 +117,7 @@ Game logic is in [server/src/games/tower-blasters.ts](server/src/games/tower-bla
 
 ### Gunrunners
 
-Two to eight players race three laps around Rustbowl Run. The TV displays a following view for each driver. On phones, hold gas, steer left or right, brake (or hold it to reverse), or hold drift while steering and release it for a boost. Accelerate during the final moment of the countdown for a launch boost; holding it too early causes a spin. Steering is needed to follow bends; driving off the road slows the car, and Recover recenters it with a short penalty.
+Two to eight players race three laps around Rustbowl Run. The TV displays a following view for each driver. On phones, hold gas, drag the steering stick left or right, brake (or hold it to reverse), or hold drift while steering and release it for a boost. Accelerate during the final moment of the countdown for a launch boost; holding it too early causes a spin. Steering is needed to follow bends; driving off the road slows the car, and Recover recenters it with a short penalty.
 
 Collect crates for one power-up at a time: Nitro boosts speed, Rockets chase a racer ahead, Oil leaves a hazard behind, Shields block one hit, and Shockwaves hit nearby racers ahead. Racers further behind have a better chance of offensive items and boosts. Wrecks and other vehicles are obstacles. The track is a lane-based arcade simulation: cars follow the circuit while steering changes their lateral position.
 
@@ -123,7 +125,7 @@ The race ends when everyone finishes or 45 seconds after the first finisher; unf
 
 ### Reaction Race
 
-Two to twenty players race to 100 distance units through repeating start-light, braking, upshift and hazard-dodging challenges. Tap the phone button when the signal appears: faster reactions move the car further, up to 16 units. A false start moves the car back up to 6 units and locks that player out of the current challenge; missed signals do not move the car. The first player to reach the finish wins.
+Two to twenty players race to 100 distance units through repeating start-light, braking, upshift and hazard-dodging challenges. Watch the animated TV scene and tap the fixed phone button when the TV signals: faster reactions move the car further, up to 16 units. A tap received before the server opens the cue moves the car back up to 6 units and locks that player out of the current challenge; missed signals do not move the car. The first player to reach the finish wins.
 
 Signals appear after a random delay and stay open for two seconds. Reaction times are measured by the server, so network latency can affect results; a reliable shared network is recommended. The TV remote pauses the race and its timers. Game logic is in [server/src/games/reaction-race.ts](server/src/games/reaction-race.ts).
 

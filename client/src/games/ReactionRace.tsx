@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import {
   REACTION_RACE_DISTANCE, t,
-  type Language, type ReactionRacer, type ReactionRaceView, type ReactionScenario, type TranslationKey,
+  type Language, type Player, type ReactionRacer, type ReactionRaceView, type ReactionScenario, type TranslationKey,
 } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
+import { Character, characterLook } from './Character';
 import './reaction-race.css';
 
-const SCENARIOS: Record<ReactionScenario, { title: TranslationKey; waiting: TranslationKey; cue: TranslationKey; button: TranslationKey }> = {
-  start: { title: 'rrStart', waiting: 'rrWaitStart', cue: 'rrCueStart', button: 'rrAccelerateButton' },
-  brake: { title: 'rrBrake', waiting: 'rrWaitBrake', cue: 'rrCueBrake', button: 'rrBrakeButton' },
-  shift: { title: 'rrShift', waiting: 'rrWaitShift', cue: 'rrCueShift', button: 'rrShiftButton' },
-  dodge: { title: 'rrDodge', waiting: 'rrWaitDodge', cue: 'rrCueDodge', button: 'rrDodgeButton' },
+const SCENARIOS: Record<ReactionScenario, { title: TranslationKey; waiting: TranslationKey; cue: TranslationKey }> = {
+  start: { title: 'rrStart', waiting: 'rrWaitStart', cue: 'rrCueStart' },
+  brake: { title: 'rrBrake', waiting: 'rrWaitBrake', cue: 'rrCueBrake' },
+  shift: { title: 'rrShift', waiting: 'rrWaitShift', cue: 'rrCueShift' },
+  dodge: { title: 'rrDodge', waiting: 'rrWaitDodge', cue: 'rrCueDodge' },
 };
 
 function racerStatus(racer: ReactionRacer, lang: Language): string {
@@ -23,6 +24,7 @@ function racerStatus(racer: ReactionRacer, lang: Language): string {
 
 function Scene({ scenario, active }: { scenario: ReactionScenario; active: boolean }) {
   return <div className={`rr-scene rr-scene--${scenario} ${active ? 'active' : ''}`} aria-hidden="true">
+    <div className="rr-scene-road"><div className="rr-scene-lines" /><div className="rr-scene-car"><Car color="#f36a43" /></div></div>
     {scenario === 'start' && <div className="rr-lights">{Array.from({ length: 5 }, (_, i) => <i key={i} />)}</div>}
     {scenario === 'brake' && <div className="rr-sign rr-turn">↱</div>}
     {scenario === 'shift' && <div className="rr-shift">4 <span>→</span> 5</div>}
@@ -48,28 +50,30 @@ function Car({ color }: { color: string }) {
   </svg>;
 }
 
-export function ReactionRaceTv({ view, language: lang }: { view: ReactionRaceView; language: Language }) {
+export function ReactionRaceTv({ view, players, language: lang, paused }: { view: ReactionRaceView; players: Player[]; language: Language; paused: boolean }) {
   const scenario = SCENARIOS[view.scenario];
   const winner = view.racers.find((racer) => racer.id === view.winnerId);
   const heading = view.stage === 'finished'
     ? winner ? t(lang, 'rrWinner', { name: winner.name }) : t(lang, 'rrNoWinner')
     : view.stage === 'signal' ? t(lang, scenario.cue)
     : view.stage === 'result' ? t(lang, 'rrNext') : t(lang, scenario.waiting);
-  return <div className="rr-tv">
+  return <div className={`rr-tv ${paused ? 'rr-paused' : ''}`}>
     <header className="rr-header"><strong>REACTION RACE</strong><span>{t(lang, 'rrRound', { round: view.round })} · {t(lang, scenario.title)}</span></header>
     <section className={`rr-banner ${view.stage === 'signal' ? 'signal' : ''}`} aria-live="polite">
-      <Scene scenario={view.scenario} active={view.stage === 'signal'} />
+      <Scene key={view.round} scenario={view.scenario} active={view.stage === 'signal'} />
       <h1>{heading}</h1>
     </section>
     <div className="rr-track" style={{ gridTemplateRows: `repeat(${view.racers.length}, minmax(0, 1fr))` }}>
-      {view.racers.map((racer, index) => {
+      {view.racers.map((racer) => {
         const progress = racer.distance / REACTION_RACE_DISTANCE * 100;
+        const player = players.find((entry) => entry.id === racer.id);
         return <div className={`rr-lane ${racer.connected ? '' : 'disconnected'}`} key={racer.id}>
-          <div className="rr-driver"><strong>{racer.name}</strong><small>{racerStatus(racer, lang)}</small></div>
+          <div className="rr-driver"><strong className="character-name"><Character player={player} />{racer.name}</strong><small>{racerStatus(racer, lang)}</small></div>
           <div className="rr-road" aria-label={`${racer.name}: ${t(lang, 'rrDistance', { distance: racer.distance, total: REACTION_RACE_DISTANCE })}`}>
             <div className="rr-finish-line" />
             <div className="rr-car-position" style={{ left: `${progress}%`, transform: `translate(-${progress}%, -50%)` }}>
-              <Car color={`hsl(${index * 137.5 % 360} 80% 58%)`} />
+              <Car color={characterLook(player?.character).outfit} />
+              <Character player={player} className="rr-cockpit" />
             </div>
           </div>
         </div>;
@@ -97,7 +101,7 @@ export function ReactionRaceController({ view, playerId, language: lang, connect
     if (!canPress) return;
     setPending(true);
     setError(null);
-    socket.timeout(4000).emit('player:reaction', { round: view.round, sawSignal: view.stage === 'signal' }, (err, result) => {
+    socket.timeout(4000).emit('player:reaction', { round: view.round }, (err, result) => {
       setPending(false);
       if (err) setError(t(lang, 'connectionExpired'));
       else if (!result.ok) setError(result.error);
@@ -106,13 +110,13 @@ export function ReactionRaceController({ view, playerId, language: lang, connect
 
   return <div className="rr-phone">
     <header className="rr-header"><strong>REACTION RACE</strong><span>{t(lang, 'rrRound', { round: view.round })}</span></header>
+    {view.stage !== 'finished' && <button type="button" className="rr-button signal" disabled={!canPress} onClick={press}>
+      {t(lang, 'rrReactButton')}
+    </button>}
+    {view.stage === 'finished' && <h2>{t(lang, 'rrFinished')}</h2>}
     <h2>{t(lang, scenario.title)}</h2>
     <p className="rr-phone-status" aria-live="polite">{status}</p>
     <p>{t(lang, 'rrDistance', { distance: racer.distance, total: REACTION_RACE_DISTANCE })}</p>
-    {view.stage !== 'finished' && <button type="button" className={`rr-button ${view.stage === 'signal' ? 'signal' : ''}`} disabled={!canPress} onClick={press}>
-      {t(lang, view.stage === 'signal' ? scenario.button : 'rrReady')}
-    </button>}
-    {view.stage === 'finished' && <h2>{t(lang, 'rrFinished')}</h2>}
     {error && <p className="error" role="alert">{error}</p>}
     <p className="rr-help">{t(lang, 'rrInstructions')}</p>
   </div>;

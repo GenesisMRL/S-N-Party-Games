@@ -1,29 +1,14 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  TOWER_COSTS, t, type Language, type TowerInput, type TowerShopItem, type TowerView, type TowerWeapon, type TranslationKey,
+  TOWER_COSTS, TOWER_TURN_MS, t, type Language, type TowerInput, type TowerShopItem, type TowerView, type TowerWeapon, type TranslationKey,
 } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
+import { Thumbstick } from './Thumbstick';
 import './tower-blasters.css';
 
 const names: Record<TowerShopItem | 'launcher', TranslationKey> = {
   launcher: 'tbLauncher', grenade: 'tbGrenade', heavy: 'tbHeavy', heal: 'tbHeal', shield: 'tbShield',
 };
-
-function MoveButton({ direction, label, onMove }: { direction: number; label: string; onMove: (value: number) => void }) {
-  const pointer = useRef<number | null>(null);
-  function release(event: PointerEvent<HTMLButtonElement>) {
-    if (pointer.current !== event.pointerId) return;
-    pointer.current = null;
-    onMove(0);
-  }
-  return <button type="button" className="tb-button" onPointerDown={(event) => {
-    if (pointer.current !== null) return;
-    event.preventDefault();
-    pointer.current = event.pointerId;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    onMove(direction);
-  }} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>{label}</button>;
-}
 
 export function TowerBlastersController({ playerId, view, language: lang }: {
   playerId: string; view: TowerView; language: Language;
@@ -94,24 +79,31 @@ export function TowerBlastersController({ playerId, view, language: lang }: {
       view.stage === 'turn' ? t(lang, 'tbWaiting', { name: current?.name ?? '?' }) : t(lang, 'tbResolving')}</h2>
     {active && <section className="tb-controls">
       <p>{t(lang, 'tbHint')}</p>
-      <div className="tb-move">
-        <MoveButton direction={-1} label={`◀ ${t(lang, 'tbLeft')}`} onMove={(value) => { move.current = value; input.current.move = value; }} />
-        <MoveButton direction={1} label={`${t(lang, 'tbRight')} ▶`} onMove={(value) => { move.current = value; input.current.move = value; }} />
+      <progress className="tb-turn-meter" max={TOWER_TURN_MS} value={view.remainingMs} aria-label={t(lang, 'triviaSeconds', { seconds: Math.ceil(view.remainingMs / 1000) })} />
+      <div className="tb-touch-board">
+        <div className="tb-mobility">
+          <Thumbstick axis="horizontal" icon="↔" label={t(lang, 'tbMove')} onChange={(x) => { move.current = x; input.current.move = x; }} />
+          <button type="button" className="tb-button" onClick={jump}>{t(lang, 'tbJump')}</button>
+        </div>
+        <div className="tb-aim-panel">
+          <label>{t(lang, 'tbAim')}: {angle}°
+            <input type="range" min="0" max="180" value={angle} onChange={(event) => setAngle(Number(event.target.value))} />
+          </label>
+          <label>{t(lang, 'tbPower')}: {power}%
+            <input type="range" min="25" max="100" value={power} onChange={(event) => setPower(Number(event.target.value))} />
+          </label>
+          <label>{t(lang, 'tbWeapon')}
+            <select value={weapon} onChange={(event) => {
+              const value = event.target.value;
+              if (value === 'launcher' || value === 'grenade' || value === 'heavy') setWeapon(value);
+            }}>
+              <option value="launcher">{t(lang, 'tbLauncher')} ∞</option>
+              <option value="grenade" disabled={!player.inventory.grenade}>{t(lang, 'tbGrenade')} ({player.inventory.grenade})</option>
+              <option value="heavy" disabled={!player.inventory.heavy}>{t(lang, 'tbHeavy')} ({player.inventory.heavy})</option>
+            </select>
+          </label>
+        </div>
       </div>
-      <button type="button" className="tb-button" onClick={jump}>{t(lang, 'tbJump')}</button>
-      <label>{t(lang, 'tbAim')}: {angle}°
-        <input type="range" min="0" max="180" value={angle} onChange={(event) => setAngle(Number(event.target.value))} />
-      </label>
-      <label>{t(lang, 'tbPower')}: {power}%
-        <input type="range" min="25" max="100" value={power} onChange={(event) => setPower(Number(event.target.value))} />
-      </label>
-      <label>{t(lang, 'tbWeapon')}
-        <select value={weapon} onChange={(event) => setWeapon(event.target.value as TowerWeapon)}>
-          <option value="launcher">{t(lang, 'tbLauncher')} ∞</option>
-          <option value="grenade" disabled={!player.inventory.grenade}>{t(lang, 'tbGrenade')} ({player.inventory.grenade})</option>
-          <option value="heavy" disabled={!player.inventory.heavy}>{t(lang, 'tbHeavy')} ({player.inventory.heavy})</option>
-        </select>
-      </label>
       <button type="button" className="tb-fire" onClick={fire}>{t(lang, 'tbFire')}</button>
     </section>}
     {error && <p className="error" role="alert">{error}</p>}

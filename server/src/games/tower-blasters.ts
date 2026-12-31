@@ -44,12 +44,15 @@ export class TowerBlasters {
   private paused = false;
   private lastTick = 0;
 
-  constructor(players: Player[], private readonly setup: TowerSetup, private readonly onChange: () => void, random = Math.random) {
-    let height = 37 + Math.floor(random() * 8);
+  constructor(players: Pick<Player, 'id' | 'name'>[], private readonly setup: TowerSetup, private readonly onChange: () => void, random = Math.random) {
+    const phase = random() * Math.PI * 2;
+    const relief = 7 + random() * 7;
+    const frequency = .04 + random() * .025;
     const heights: number[] = [];
     for (let x = 0; x < TOWER_WIDTH; x++) {
-      if (x % 5 === 0) height = Math.max(26, Math.min(53, height + Math.floor(random() * 7) - 3));
-      heights.push(height);
+      const desired = Math.round(41 + Math.sin(x * frequency + phase) * relief + Math.sin(x * .13 - phase) * 4);
+      const previous = heights[x - 1] ?? desired;
+      heights.push(Math.max(previous - 1, Math.min(previous + 1, desired)));
     }
     const spawnXs = players.map((_, index) => Math.round(4 + index * (TOWER_WIDTH - 9) / (players.length - 1)));
     for (const x of spawnXs) {

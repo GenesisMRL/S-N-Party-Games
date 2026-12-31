@@ -6,7 +6,7 @@ export const THEME_VOTE_MS = 10_000;
 export const BET_MS = 15_000;
 export const QUESTION_MS = 15_000;
 /** Act 3: fixed answer window. The question closes early only once every tower has answered. */
-export const ACT3_QUESTION_MS = 5_000;
+export const ACT3_QUESTION_MS = 10_000;
 export const REVEAL_MS = 5_000;
 export const TARGET_MS = 10_000;
 /** Act 3 tower decay is applied on this interval, compounding to DECAY_PER_SECOND. */
@@ -58,7 +58,8 @@ export class TriviaRoyale {
   private readonly themes: string[];
 
   private act: TriviaAct = 1;
-  private stage: TriviaStage = 'theme-vote';
+  private stage: TriviaStage = 'rules';
+  private started = false;
   private round = 0;
   private questionNumber = 0;
   private themeOptions: string[] | null = null;
@@ -93,8 +94,30 @@ export class TriviaRoyale {
   }
 
   start(): void {
-    if (this.round > 0) return;
-    this.beginRound();
+    if (this.started) return;
+    this.started = true;
+    this.showRules(1);
+  }
+
+  continueRules(act: TriviaAct): string | null {
+    if (this.paused) return 'Game is paused.';
+    if (!this.started || this.stage !== 'rules' || act !== this.act) return 'Those rules are no longer active.';
+    if (act === 1) this.beginRound();
+    else this.nextQuestion();
+    return null;
+  }
+
+  private showRules(act: TriviaAct): void {
+    this.clearTimers();
+    this.act = act;
+    this.stage = 'rules';
+    this.questionNumber = 0;
+    this.question = null;
+    this.reveal = null;
+    this.answers.clear();
+    this.bets.clear();
+    this.votes.clear();
+    this.onChange();
   }
 
   vote(playerId: string, index: number): string | null {
@@ -398,15 +421,11 @@ export class TriviaRoyale {
     if (this.act === 1) {
       if (this.roundQueue.length > 0) return this.nextQuestion();
       if (this.round < ROUNDS) return this.beginRound();
-      this.act = 2;
-      this.questionNumber = 0;
-      return this.nextQuestion();
+      return this.showRules(2);
     }
     if (this.act === 2) {
       if (this.questionNumber < ACT2_QUESTIONS) return this.nextQuestion();
-      this.act = 3;
-      this.questionNumber = 0;
-      return this.nextQuestion();
+      return this.showRules(3);
     }
     this.eliminateFallenTowers();
     if (this.activeIds().length <= 1) return this.finish();
@@ -489,5 +508,6 @@ export class TriviaRoyale {
     this.timer = null;
     this.scheduled = null;
     this.pausedRemaining = null;
+    this.endsAt = 0;
   }
 }
