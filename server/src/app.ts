@@ -6,6 +6,7 @@ import express from 'express';
 import { Server, type Socket } from 'socket.io';
 import {
   LANGUAGES,
+  ROOM_THEMES,
   DEADSHIFT_TEAM_NAME_LENGTH,
   MAX_NAME_LENGTH,
   PARANORMAL_SPECIALS,
@@ -22,6 +23,7 @@ import { DoodleDuel } from './games/doodle-duel.js';
 import { DeadShift } from './games/deadshift.js';
 import { Gunrunners } from './games/gunrunners.js';
 import { TowerBlasters } from './games/tower-blasters.js';
+import { ReactionRace } from './games/reaction-race.js';
 
 type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
@@ -91,6 +93,7 @@ function closeRoom(room: Room, reason: string): void {
   room.deadshift?.dispose();
   room.gunrunners?.dispose();
   room.tower?.dispose();
+  room.reactionRace?.dispose();
   io.to(room.code).emit('room:closed', reason);
   io.socketsLeave(room.code);
   for (const [id, code] of remoteRooms) if (code === room.code) remoteRooms.delete(id);
@@ -167,6 +170,7 @@ io.on('connection', (socket: AppSocket) => {
     room.deadshift?.setPaused(paused);
     room.gunrunners?.setPaused(paused);
     room.tower?.setPaused(paused);
+    room.reactionRace?.setPaused(paused);
     broadcastState(room);
     ack({ ok: true, data: null });
   });
@@ -184,6 +188,15 @@ io.on('connection', (socket: AppSocket) => {
     if (room.phase !== 'lobby') return ack({ ok: false, error: 'Language can only change in the lobby.' });
     if (!LANGUAGES.includes(language)) return ack({ ok: false, error: 'Unsupported language.' });
     room.language = language;
+    broadcastState(room);
+    ack({ ok: true, data: null });
+  });
+
+  socket.on('tv:set-theme', (theme, ack) => {
+    const room = controlledRoom();
+    if (!room) return ack({ ok: false, error: 'Only the TV or its paired remote can change the room theme.' });
+    if (!ROOM_THEMES.includes(theme)) return ack({ ok: false, error: 'Unsupported room theme.' });
+    room.theme = theme;
     broadcastState(room);
     ack({ ok: true, data: null });
   });
@@ -235,6 +248,10 @@ io.on('connection', (socket: AppSocket) => {
       });
       room.tower.start();
     }
+    if (game.id === 'reaction-race') {
+      room.reactionRace = new ReactionRace([...room.players.values()], () => broadcastState(room));
+      room.reactionRace.start();
+    }
     broadcastGames(room);
   });
 
@@ -253,6 +270,8 @@ io.on('connection', (socket: AppSocket) => {
     room.gunrunners = null;
     room.tower?.dispose();
     room.tower = null;
+    room.reactionRace?.dispose();
+    room.reactionRace = null;
     room.phase = 'lobby';
     room.paused = false;
     broadcastState(room);
@@ -393,6 +412,16 @@ io.on('connection', (socket: AppSocket) => {
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
+  socket.on('player:reaction', (payload, ack) => {
+    const room = rooms.findJoinedBy(socket.id);
+    if (!room?.reactionRace) return ack({ ok: false, error: 'No Reaction Race is running.' });
+    if (!payload || !Number.isInteger(payload.round) || typeof payload.sawSignal !== 'boolean') {
+      return ack({ ok: false, error: 'Invalid reaction.' });
+    }
+    const error = room.reactionRace.press(socket.id, payload.round, payload.sawSignal);
+    ack(error ? { ok: false, error } : { ok: true, data: null });
+  });
+
   socket.on('player:join', ({ roomCode, name }, ack) => {
     if (remoteRooms.has(socket.id) || rooms.findHostedBy(socket.id)) return ack({ ok: false, error: 'This connection is already controlling the TV.' });
     const room = rooms.get(roomCode);
@@ -426,6 +455,7 @@ io.on('connection', (socket: AppSocket) => {
         joined.deadshift?.removePlayer(socket.id);
         joined.gunrunners?.removePlayer(socket.id);
         joined.tower?.removePlayer(socket.id);
+        joined.reactionRace?.removePlayer(socket.id);
         delete joined.towerSetup.teams[socket.id];
         broadcastState(joined);
       }

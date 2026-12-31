@@ -2,12 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { GAMES, MAX_NAME_LENGTH, TOWER_TEAM_COLORS, t, type DoodleAction, type DoodlePrivateView, type ParanormalAction, type ParanormalPrivateView, type Result, type RoomState } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
+import { useRoomTheme } from '../lib/roomTheme';
 import { TriviaRoyaleController, type TriviaAction } from '../games/TriviaRoyaleController';
 import { ParanormalController } from '../games/ParanormalController';
 import { DoodleController } from '../games/DoodleController';
 import { DeadshiftController } from '../games/DeadshiftController';
 import { GunrunnersController } from '../games/GunrunnersController';
 import { TowerBlastersController } from '../games/TowerBlastersController';
+import { ReactionRaceController } from '../games/ReactionRace';
 
 const NAME_STORAGE_KEY = 'sn-party-games:player-name';
 
@@ -23,6 +25,7 @@ export function Controller() {
   const [error, setError] = useState<string | null>(null);
   const [closedReason, setClosedReason] = useState<string | null>(null);
   const [connected, setConnected] = useState(socket.connected);
+  useRoomTheme(room?.theme);
 
   useEffect(() => {
     let connectedOnce = false;
@@ -189,6 +192,13 @@ export function Controller() {
     </main>;
   }
 
+  if (room.phase === 'playing' && room.reactionRace) {
+    return <main>
+      {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
+      <ReactionRaceController playerId={playerId} view={room.reactionRace} language={lang} connected={connected} />
+    </main>;
+  }
+
   const selectedGame = GAMES.find((game) => game.id === room.selectedGameId);
 
   return (
@@ -232,7 +242,7 @@ export function Controller() {
         <>
           <p className="eyebrow">{t(lang, 'youreIn', { name: room.players.find((p) => p.id === playerId)?.name ?? '' })}</p>
           <h1>{selectedGame ? selectedGame.name : t(lang, 'waitingForGame')}</h1>
-          <p className="muted">{selectedGame ? selectedGame.description : t(lang, 'hostPicking')}</p>
+          <p className="muted">{selectedGame ? selectedGame.description[lang] : t(lang, 'hostPicking')}</p>
           {selectedGame?.id === 'tower-blasters' && room.towerSetup.teamCount > 0 && <>
             <p>{t(lang, 'tbChooseTeam')}</p>
             <div className="tb-mode-options">

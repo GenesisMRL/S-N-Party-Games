@@ -16,6 +16,10 @@
   color: #aab;
 }
 
+.tv-playing .pv-bar.pv-night {
+  background: linear-gradient(105deg, #132737 35%, transparent), url('/games/paranormal.svg') right center / auto 180% no-repeat, #202b42;
+}
+
 .pv .timer {
   font-variant-numeric: tabular-nums;
   font-size: 2.5rem;
@@ -33,7 +37,7 @@
   text-align: center;
   padding: 2rem 1rem;
   border-radius: 16px;
-  background: var(--panel);
+  background: var(--grain), var(--panel-soft);
 }
 
 .pv-announce {
@@ -86,8 +90,9 @@
   gap: 0.25rem;
   padding: 0.85rem 1rem;
   border-radius: 12px;
-  background: #1c1a2e;
-  border: 2px solid transparent;
+  background: var(--grain), linear-gradient(145deg, var(--panel-raised), var(--panel-soft));
+  border: 2px solid var(--border);
+  box-shadow: 0 4px 9px var(--shadow);
 }
 
 .pv-card.awaiting {
@@ -116,7 +121,7 @@
   gap: 0.75rem;
   padding: 1rem 1.25rem;
   border-radius: 14px;
-  background: var(--panel);
+  background: var(--panel-soft);
   width: 100%;
 }
 
@@ -147,7 +152,7 @@
   width: 100%;
   padding: 1rem 1.25rem;
   border-radius: 14px;
-  background: var(--panel);
+  background: var(--grain), var(--panel-raised);
   text-align: center;
 }
 
@@ -165,8 +170,8 @@
 .pv-pick {
   padding: 0.85rem 0.75rem;
   border-radius: 12px;
-  border: 2px solid transparent;
-  background: #1c1a2e;
+  border: 2px solid var(--border);
+  background: var(--panel-raised);
   color: var(--text);
   font: inherit;
   cursor: pointer;
@@ -174,5 +179,5 @@
 
 .pv-pick.selected {
   border-color: var(--accent);
-  background: #3a1830;
+  background: var(--panel-soft);
 }

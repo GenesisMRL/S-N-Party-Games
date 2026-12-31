@@ -27,6 +27,10 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--grain), var(--panel-raised);
 }
 
 .dd-status {
@@ -37,7 +41,7 @@
 
 .dd-status.impostor,
 .impostor {
-  color: #ff6b6b;
+  color: var(--danger);
 }
 
 .dd-hint {
@@ -48,7 +52,7 @@
 }
 
 .dd-ok {
-  color: #7ee787;
+  color: var(--ok);
   font-weight: 700;
   margin: 0;
 }
@@ -63,7 +67,7 @@
 }
 
 .dd-guesses li.ok {
-  color: #7ee787;
+  color: var(--ok);
   font-weight: 700;
 }
 
@@ -83,11 +87,13 @@
   width: 100%;
   max-width: 720px;
   aspect-ratio: 1 / 1;
-  background: #fff;
+  background: #fffdf3;
   border-radius: 12px;
   touch-action: none;
   user-select: none;
   justify-self: center;
+  outline: 1px solid var(--border);
+  box-shadow: 0 8px 18px var(--shadow);
 }
 
 .dd-board.interactive {
@@ -96,7 +102,7 @@
 
 .dd-board polyline {
   fill: none;
-  stroke: #111;
+  stroke: #173642;
   stroke-width: 14;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -108,14 +114,15 @@
 }
 
 .dd-board polyline.eraser {
-  stroke: #fff;
+  stroke: #fffdf3;
   stroke-width: 42;
 }
 
 .dd-paper {
-  fill: #fff;
+  fill: #fffdf3;
 }
 
+.dd-paper-grain { pointer-events: none; mix-blend-mode: multiply; }
 .dd-controller {
   display: flex;
   flex-direction: column;

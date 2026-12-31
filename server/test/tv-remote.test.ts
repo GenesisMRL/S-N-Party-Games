@@ -36,18 +36,26 @@ test('QR remote is separate from players and controls paused games', async () =>
     await Promise.all(sockets.map((socket) => once(socket, 'connect')));
     const created = await tv.emitWithAck('tv:create-room');
     const code = created.data.code;
+    assert.equal(created.data.theme, 'day');
     const token = (await tv.emitWithAck('tv:remote-token')).data;
     assert.ok(token.length >= 40);
     assert.equal('remoteToken' in created.data, false);
     assert.equal((await intruder.emitWithAck('tv:remote-token')).ok, false);
     assert.equal((await intruder.emitWithAck('remote:join', { code, token: 'wrong' })).ok, false);
     assert.equal((await intruder.emitWithAck('tv:set-paused', true)).ok, false);
+    assert.equal((await intruder.emitWithAck('tv:set-theme', 'night')).ok, false);
+    assert.equal((await tv.emitWithAck('tv:set-theme', 'dusk')).ok, false);
+    assert.equal((await tv.emitWithAck('tv:set-theme', 'night')).ok, true);
     for (const [socket, name] of [[a, 'Ash'], [b, 'Bolt']] as const) {
-      assert.equal((await socket.emitWithAck('player:join', { roomCode: code, name })).ok, true);
+      const player = await socket.emitWithAck('player:join', { roomCode: code, name });
+      assert.equal(player.ok, true);
+      assert.equal(player.data.state.theme, 'night');
     }
     const joined = await remote.emitWithAck('remote:join', { code, token });
     assert.equal(joined.ok, true);
     assert.equal(joined.data.players.length, 2);
+    assert.equal(joined.data.theme, 'night');
+    assert.equal((await a.emitWithAck('tv:set-theme', 'day')).ok, false);
     assert.equal((await remote.emitWithAck('player:join', { roomCode: code, name: 'Remote' })).ok, false);
     assert.equal((await a.emitWithAck('remote:join', { code, token })).ok, false);
     assert.equal((await remote.emitWithAck('tv:set-language', 'pt')).ok, true);
@@ -57,6 +65,9 @@ test('QR remote is separate from players and controls paused games', async () =>
     state = nextState(tv, (value) => value.phase === 'playing' && !!value.game);
     remote.emit('tv:start-game');
     await state;
+    const themed = nextState(a, (value) => value.phase === 'playing' && value.theme === 'day');
+    assert.equal((await remote.emitWithAck('tv:set-theme', 'day')).ok, true);
+    assert.equal((await themed).game?.stage, 'theme-vote');
     assert.equal((await remote.emitWithAck('tv:set-paused', true)).ok, true);
     assert.equal((await a.emitWithAck('player:vote', { index: 0 })).error, 'Game is paused.');
     const reconnected = once(remote, 'connect');

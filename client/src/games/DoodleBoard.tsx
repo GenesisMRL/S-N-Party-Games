@@ -70,6 +70,7 @@ export function DoodleBoard({ strokes, draft = null, interactive = false, tool =
       ))}
       {draft && <polyline className="draft" points={toPoints(draft)} />}
       {live && <polyline className={tool === 'erase' ? 'eraser' : 'draft'} points={toPoints(live)} />}
+      <image className="dd-paper-grain" href="/textures/grain.svg" width={DOODLE_CANVAS_SIZE} height={DOODLE_CANVAS_SIZE} />
     </svg>
   );
 }

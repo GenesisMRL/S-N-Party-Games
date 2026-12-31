@@ -1,10 +1,10 @@
-import { t, type DeadshiftView, type Language, type Player } from '@sn-party-games/shared';
+import { t, type DeadshiftView, type Language, type Player, type RoomTheme } from '@sn-party-games/shared';
 import { DeadshiftArena } from './DeadshiftArena';
 import './deadshift.css';
 
 const COLORS = ['#62d1e8', '#f4b65d', '#a8dd79', '#ed7e95', '#bd99ec', '#e9da75', '#75dbc1', '#f29267'];
 
-export function DeadshiftTv({ view, players, language: lang }: { view: DeadshiftView; players: Player[]; language: Language }) {
+export function DeadshiftTv({ view, players, language: lang, theme }: { view: DeadshiftView; players: Player[]; language: Language; theme: RoomTheme }) {
   return (
     <div className="ds-tv">
       <header className="ds-tv-header">
@@ -12,7 +12,7 @@ export function DeadshiftTv({ view, players, language: lang }: { view: Deadshift
         <span>{view.stage === 'break' ? t(lang, 'dsBreak', { seconds: Math.ceil(view.breakMs / 1000) }) : t(lang, 'dsRound', { round: view.round })}</span>
         <span>{t(lang, 'dsKilled', { kills: view.kills })}</span>
       </header>
-      {view.stage !== 'finished' && <DeadshiftArena view={view} players={players} />}
+      {view.stage !== 'finished' && <DeadshiftArena view={view} players={players} theme={theme} />}
       <div className="ds-tv-players">
         {view.players.filter((p) => p.connected).map((player, index) => (
           <span key={player.id} style={{ borderColor: COLORS[index % COLORS.length] }}>

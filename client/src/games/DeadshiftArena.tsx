@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import type { DeadshiftView, Player } from '@sn-party-games/shared';
+import type { DeadshiftView, Player, RoomTheme } from '@sn-party-games/shared';
 
 const COLORS = ['#62d1e8', '#f4b65d', '#a8dd79', '#ed7e95', '#bd99ec', '#e9da75', '#75dbc1', '#f29267'];
 
@@ -29,6 +29,9 @@ class Arena {
   private sectionKey = '';
   private latest: { view: DeadshiftView; players: Player[] } | null = null;
   private observer: ResizeObserver;
+  private ambient = new THREE.HemisphereLight('#a9c5be', '#29231c', 1.8);
+  private keyLight = new THREE.DirectionalLight('#c3d6c6', 2);
+  private fog = new THREE.FogExp2('#101817', 0.00016);
   private box = this.geometry(new THREE.BoxGeometry(1, 1, 1));
   private sphere = this.geometry(new THREE.SphereGeometry(1, 10, 8));
   private cylinder = this.geometry(new THREE.CylinderGeometry(1, 1, 1, 10));
@@ -53,14 +56,47 @@ class Arena {
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setClearColor('#080c0d');
-    this.scene.fog = new THREE.FogExp2('#101817', 0.00016);
-    this.scene.add(new THREE.HemisphereLight('#a9c5be', '#29231c', 1.8));
-    const moon = new THREE.DirectionalLight('#c3d6c6', 2);
-    moon.position.set(-500, 1400, -800);
-    this.scene.add(moon, this.ground, this.objects);
+    this.scene.fog = this.fog;
+    this.keyLight.position.set(-500, 1400, -800);
+    this.scene.add(this.ambient, this.keyLight, this.ground, this.objects);
+    const asphalt = this.createAsphalt();
+    this.materials.asphalt.map = asphalt;
+    this.materials.road.map = asphalt;
     this.observer = new ResizeObserver(() => this.render());
     this.observer.observe(canvas);
+  }
+
+  setTheme(theme: RoomTheme): void {
+    const night = theme === 'night';
+    const color = night ? '#0b1821' : '#283b3c';
+    this.renderer.setClearColor(color);
+    this.fog.color.set(color);
+    this.ambient.color.set(night ? '#83b9cc' : '#c7e5d9');
+    this.keyLight.color.set(night ? '#a7c7ed' : '#ffe0ae');
+    this.keyLight.intensity = night ? 1.5 : 2.4;
+    this.render();
+  }
+
+  private createAsphalt(): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Unable to paint the arena texture');
+    ctx.fillStyle = '#d6d3cc';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2600; i++) {
+      ctx.fillStyle = i % 3 ? '#584e3f36' : '#fffaf255';
+      ctx.fillRect((i * 73 + Math.floor(i / 13) * 29) % 256, (i * 47 + Math.floor(i / 31) * 11) % 256, 1 + i % 3, 1);
+    }
+    ctx.strokeStyle = '#70695788';
+    ctx.beginPath(); ctx.moveTo(20, 33); ctx.lineTo(48, 61); ctx.lineTo(45, 80); ctx.lineTo(76, 104);
+    ctx.moveTo(48, 61); ctx.lineTo(64, 59); ctx.lineTo(81, 69); ctx.stroke();
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(3, 3);
+    this.resources.push(texture);
+    return texture;
   }
 
   private geometry<T extends THREE.BufferGeometry>(value: T): T {
@@ -194,7 +230,7 @@ class Arena {
   }
 }
 
-export function DeadshiftArena({ view, players }: { view: DeadshiftView; players: Player[] }) {
+export function DeadshiftArena({ view, players, theme }: { view: DeadshiftView; players: Player[]; theme: RoomTheme }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const arena = useRef<Arena | null>(null);
   const [error, setError] = useState(false);
@@ -206,6 +242,7 @@ export function DeadshiftArena({ view, players }: { view: DeadshiftView; players
     return () => { arena.current?.dispose(); arena.current = null; };
   }, []);
 
+  useEffect(() => { arena.current?.setTheme(theme); }, [theme]);
   useEffect(() => { arena.current?.update(view, players); }, [view, players]);
   return <>{error && <p className="error">Unable to initialize the DeadShift 3D renderer. Please enable WebGL.</p>}<canvas ref={canvas} width={1280} height={720} className="ds-arena" aria-label="DeadShift 3D arena" /></>;
 }

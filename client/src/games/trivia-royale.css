@@ -42,14 +42,14 @@
   gap: 1rem;
   padding: 1.25rem 1.5rem;
   border-radius: 14px;
-  background: #1c1a2e;
+  background: var(--grain), var(--panel-raised);
   font-size: clamp(1.2rem, 2.4vw, 1.8rem);
-  border: 3px solid transparent;
+  border: 1px solid var(--border);
 }
 
 .choice.correct {
-  background: #1f5d3a;
-  border-color: #3ddc84;
+  background: var(--panel-soft);
+  border-color: var(--ok);
 }
 
 .choice.wrong {
@@ -58,8 +58,11 @@
 
 .choice-label {
   font-weight: 700;
-  color: #ff5a6e;
-  min-width: 1.5em;
+  color: var(--accent);
+  background: var(--panel-soft);
+  border-radius: .4em;
+  min-width: 1.7em;
+  text-align: center;
 }
 
 .choice-text {
@@ -104,16 +107,18 @@
   align-items: center;
   padding: 0.9rem 1.2rem;
   border-radius: 12px;
-  background: #1c1a2e;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
   font-size: 1.4rem;
 }
 
 .scoreboard li.winner {
-  background: #1f5d3a;
+  background: var(--panel-soft);
+  border-color: var(--ok);
 }
 
 .scoreboard small {
-  color: #aab;
+  color: var(--muted);
 }
 
 .trivia-controller {
@@ -130,11 +135,11 @@
 }
 
 .trivia-controller h1.good {
-  color: #3ddc84;
+  color: var(--ok);
 }
 
 .trivia-controller h1.bad {
-  color: #ff5a6e;
+  color: var(--danger);
 }
 
 .trivia-controller-question {
@@ -154,8 +159,8 @@
   gap: 0.75rem;
   padding: 1rem;
   border-radius: 12px;
-  border: 2px solid transparent;
-  background: #1c1a2e;
+  border: 2px solid var(--border);
+  background: var(--panel-raised);
   color: inherit;
   font-size: 1.1rem;
   text-align: left;
@@ -166,8 +171,8 @@
 }
 
 .answer.picked {
-  border-color: #ff5a6e;
-  background: #3a1d2e;
+  border-color: var(--accent);
+  background: var(--panel-soft);
 }
 
 .answer:disabled:not(.picked) {
@@ -177,7 +182,7 @@
 .trivia-theme {
   margin: 0;
   font-size: 1.1rem;
-  color: #ff5a6e;
+  color: var(--accent);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -201,11 +206,11 @@
 }
 
 .delta-pos {
-  color: #3ddc84;
+  color: var(--ok);
 }
 
 .delta-neg {
-  color: #ff5a6e;
+  color: var(--danger);
 }
 
 .theme-card {
@@ -223,6 +228,10 @@
   gap: clamp(0.75rem, 3vw, 2.5rem);
   height: min(320px, 40vh);
   padding-top: 1rem;
+  background: var(--grain), linear-gradient(0deg, var(--panel-soft), transparent 70%);
+  border-radius: 12px;
+  overflow: auto hidden;
+  justify-content: safe center;
 }
 
 .tower {
@@ -263,7 +272,9 @@
 
 .tower-bar {
   width: 100%;
-  background: linear-gradient(#ff5a6e, #7a2a46);
+  background: repeating-linear-gradient(0deg, transparent 0 13px, #102d3a40 13px 15px),
+    linear-gradient(90deg, #157871, #48a795 28%, #2f928a 70%, #10545a);
+  border: 1px solid #163b46;
   border-radius: 8px 8px 0 0;
   transition: height 0.5s ease-out;
 }
@@ -289,5 +300,13 @@
   to {
     transform: rotate(35deg) translateY(40%);
     opacity: 0.2;
+  }
+
+  @media (max-width: 550px) {
+    .choices { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tower-bar { transition: none; }
+    .tower.toppled .tower-bar { animation: none; }
   }
 }

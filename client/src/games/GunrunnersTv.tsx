@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import {
   GUNRUNNERS_LAP_LENGTH, GUNRUNNERS_ROAD_HALF_WIDTH, gunrunnersTrackBend, t,
-  type GunrunnersRacer, type GunrunnersView, type Language,
+  type GunrunnersRacer, type GunrunnersView, type Language, type RoomTheme,
 } from '@sn-party-games/shared';
 import './gunrunners.css';
 
@@ -22,6 +22,8 @@ function car(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, 
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size, size);
+  ctx.fillStyle = '#11182082';
+  ctx.beginPath(); ctx.ellipse(0, -6, 28, 12, 0, 0, Math.PI * 2); ctx.fill();
   if (shield) {
     ctx.strokeStyle = '#91e6f0';
     ctx.lineWidth = 2;
@@ -34,6 +36,8 @@ function car(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, 
   ctx.lineTo(10, -31); ctx.lineTo(18, -22); ctx.lineTo(21, -2); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#292a29';
   ctx.fillRect(-13, -25, 26, 9);
+  ctx.fillStyle = '#a4cac87a'; ctx.fillRect(-11, -24, 21, 2);
+  ctx.fillStyle = '#fff6db55'; ctx.fillRect(-16, -14, 32, 2);
   ctx.fillStyle = '#adad98';
   ctx.fillRect(-18, -7, 36, 3);
   ctx.fillStyle = '#e05b37';
@@ -43,21 +47,25 @@ function car(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, 
   ctx.restore();
 }
 
-function drawRace(canvas: HTMLCanvasElement, view: GunrunnersView, racer: GunrunnersRacer) {
+function drawRace(canvas: HTMLCanvasElement, view: GunrunnersView, racer: GunrunnersRacer, theme: RoomTheme) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-  sky.addColorStop(0, '#533d3e'); sky.addColorStop(.38, '#cf8a59'); sky.addColorStop(1, '#6d4e38');
+  const night = theme === 'night';
+  const sky = ctx.createLinearGradient(0, 0, 0, 150);
+  sky.addColorStop(0, night ? '#132541' : '#4696b2');
+  sky.addColorStop(1, night ? '#55767a' : '#f5bc7e');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  ctx.fillStyle = '#e6ae70';
-  ctx.beginPath(); ctx.arc(520, 67, 25, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#5c4840';
-  ctx.beginPath(); ctx.moveTo(0, 125);
-  for (let x = 0; x <= WIDTH; x += 40) {
-    ctx.lineTo(x, 96 - 22 * Math.sin(x * .018) - 8 * Math.cos(x * .043));
+  ctx.fillStyle = '#ffe5ab';
+  ctx.beginPath(); ctx.arc(520, 47, night ? 15 : 24, 0, Math.PI * 2); ctx.fill();
+  for (let layer = 0; layer < 2; layer++) {
+    ctx.fillStyle = night ? ['#475967', '#35434a'][layer] : ['#ae7562', '#795b4b'][layer];
+    ctx.beginPath(); ctx.moveTo(0, 150);
+    for (let x = 0; x <= WIDTH; x += 16) {
+      ctx.lineTo(x, 84 + layer * 19 - 15 * Math.sin(x * .018 + layer * 2) - 7 * Math.cos(x * .053));
+    }
+    ctx.lineTo(WIDTH, 150); ctx.closePath(); ctx.fill();
   }
-  ctx.lineTo(WIDTH, 150); ctx.lineTo(0, 150); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#9b6946'; ctx.fillRect(0, 122, WIDTH, HEIGHT - 122);
+  ctx.fillStyle = night ? '#554547' : '#9b6946'; ctx.fillRect(0, 139, WIDTH, HEIGHT - 139);
 
   function project(distance: number, lane = 0) {
     const scale = 1 / (1 + distance / 210);
@@ -71,7 +79,7 @@ function drawRace(canvas: HTMLCanvasElement, view: GunrunnersView, racer: Gunrun
     const far = project(d);
     const near = project(Math.max(0, d - 40));
     const band = Math.floor((racer.distance + d) / 100);
-    ctx.fillStyle = band % 2 ? '#9a6241' : '#a66f4b';
+    ctx.fillStyle = night ? (band % 2 ? '#66504b' : '#70574e') : (band % 2 ? '#9a6241' : '#a66f4b');
     ctx.beginPath(); ctx.moveTo(0, far.y); ctx.lineTo(WIDTH, far.y); ctx.lineTo(WIDTH, near.y); ctx.lineTo(0, near.y); ctx.fill();
     ctx.fillStyle = band % 2 ? '#bcb09a' : '#783d31';
     ctx.beginPath(); ctx.moveTo(far.center - far.half * 1.1, far.y); ctx.lineTo(far.center + far.half * 1.1, far.y);
@@ -79,6 +87,11 @@ function drawRace(canvas: HTMLCanvasElement, view: GunrunnersView, racer: Gunrun
     ctx.fillStyle = band % 2 ? '#44403c' : '#4a4540';
     ctx.beginPath(); ctx.moveTo(far.center - far.half, far.y); ctx.lineTo(far.center + far.half, far.y);
     ctx.lineTo(near.center + near.half, near.y); ctx.lineTo(near.center - near.half, near.y); ctx.fill();
+    ctx.strokeStyle = '#171d2160'; ctx.lineWidth = Math.max(.5, near.scale * 3);
+    for (const fraction of [-.65, .65]) {
+      ctx.beginPath(); ctx.moveTo(far.center + far.half * fraction, far.y);
+      ctx.lineTo(near.center + near.half * fraction, near.y); ctx.stroke();
+    }
     if (band % 2 === 0) {
       ctx.strokeStyle = '#a69a73'; ctx.lineWidth = Math.max(1, near.scale * 3);
       for (const fraction of [-.33, .33]) {
@@ -131,11 +144,11 @@ function drawRace(canvas: HTMLCanvasElement, view: GunrunnersView, racer: Gunrun
   }
 }
 
-function DriverView({ racer, view, language: lang }: { racer: GunrunnersRacer; view: GunrunnersView; language: Language }) {
+function DriverView({ racer, view, language: lang, theme }: { racer: GunrunnersRacer; view: GunrunnersView; language: Language; theme: RoomTheme }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (canvas.current) drawRace(canvas.current, view, racer);
-  }, [view, racer]);
+    if (canvas.current) drawRace(canvas.current, view, racer, theme);
+  }, [view, racer, theme]);
   return <section className="gr-driver">
     <canvas ref={canvas} width={WIDTH} height={HEIGHT} aria-label={`${racer.name} race view`} />
     <div className="gr-driver-top"><strong>{racer.name}</strong>
@@ -149,7 +162,7 @@ function DriverView({ racer, view, language: lang }: { racer: GunrunnersRacer; v
   </section>;
 }
 
-export function GunrunnersTv({ view, language: lang }: { view: GunrunnersView; language: Language }) {
+export function GunrunnersTv({ view, language: lang, theme }: { view: GunrunnersView; language: Language; theme: RoomTheme }) {
   const racers = view.racers.filter((racer) => racer.connected);
   const columns = racers.length <= 4 ? 2 : racers.length <= 6 ? 3 : 4;
   return <div className="gr-tv">
@@ -159,7 +172,7 @@ export function GunrunnersTv({ view, language: lang }: { view: GunrunnersView; l
       <ol>{[...view.racers].sort((a, b) => a.position - b.position).map((racer) =>
         <li key={racer.id}><strong>{racer.name}</strong><span>{racer.dnf ? t(lang, 'grDnf') : `${((racer.finishedAt ?? 0) / 1000).toFixed(2)}s`}</span></li>)}</ol>
     </div> : <div className="gr-grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-      {racers.map((racer) => <DriverView key={racer.id} racer={racer} view={view} language={lang} />)}
+      {racers.map((racer) => <DriverView key={racer.id} racer={racer} view={view} language={lang} theme={theme} />)}
       {(view.stage === 'countdown' || view.raceMs < 1000) && <div className="gr-countdown" aria-live="polite">
         {view.stage === 'countdown' ? Math.ceil(view.countdownMs / 1000) : t(lang, 'grGo')}
       </div>}

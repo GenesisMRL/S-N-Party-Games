@@ -14,6 +14,7 @@ import type { DoodleDuel } from './games/doodle-duel.js';
 import type { DeadShift } from './games/deadshift.js';
 import type { Gunrunners } from './games/gunrunners.js';
 import type { TowerBlasters } from './games/tower-blasters.js';
+import type { ReactionRace } from './games/reaction-race.js';
 
 // Omits easily confused characters (0/O, 1/I/L) since codes are typed on phones.
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -26,6 +27,7 @@ export interface Room {
   players: Map<string, Player>;
   phase: RoomState['phase'];
   language: Language;
+  theme: RoomState['theme'];
   selectedGameId: string | null;
   /** Running Trivia Royale game, if one has been started from the lobby. */
   trivia: TriviaRoyale | null;
@@ -40,6 +42,7 @@ export interface Room {
   gunrunners: Gunrunners | null;
   towerSetup: TowerSetup;
   tower: TowerBlasters | null;
+  reactionRace: ReactionRace | null;
 }
 
 export class RoomStore {
@@ -54,6 +57,7 @@ export class RoomStore {
       players: new Map(),
       phase: 'lobby',
       language: 'en',
+      theme: 'day',
       selectedGameId: null,
       trivia: null,
       paranormal: null,
@@ -64,6 +68,7 @@ export class RoomStore {
       gunrunners: null,
       towerSetup: { teamCount: 0, teams: {} },
       tower: null,
+      reactionRace: null,
     };
     this.rooms.set(room.code, room);
     return room;
@@ -107,6 +112,7 @@ export function toRoomState(room: Room): RoomState {
     phase: room.phase,
     paused: room.paused,
     language: room.language,
+    theme: room.theme,
     selectedGameId: room.selectedGameId,
     game: room.trivia?.view() ?? null,
     paranormal: room.paranormal?.view() ?? null,
@@ -117,6 +123,7 @@ export function toRoomState(room: Room): RoomState {
     gunrunners: room.gunrunners?.view() ?? null,
     towerSetup: { teamCount: room.towerSetup.teamCount, teams: { ...room.towerSetup.teams } },
     tower: room.tower?.view() ?? null,
+    reactionRace: room.reactionRace?.view() ?? null,
   };
 }
 

@@ -34,7 +34,7 @@ export function ParanormalTv({ view, players, language: lang }: Props) {
 
   return (
     <div className="pv">
-      <div className="pv-bar">
+      <div className={`pv-bar${isNight ? ' pv-night' : ''}`}>
         <span>{headline(view, lang)}</span>
         {seconds !== null && <span className="timer">{seconds}</span>}
       </div>

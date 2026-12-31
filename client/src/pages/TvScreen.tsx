@@ -15,12 +15,14 @@ import {
   type RoomState,
 } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
+import { RoomThemeButton, useRoomTheme } from '../lib/roomTheme';
 import { TriviaRoyaleTv } from '../games/TriviaRoyaleTv';
 import { ParanormalLobbySetup, ParanormalTv } from '../games/ParanormalTv';
 import { DoodleTv } from '../games/DoodleTv';
 import { GunrunnersTv } from '../games/GunrunnersTv';
 import { TowerBlastersTv } from '../games/TowerBlastersTv';
 import { PauseContext } from '../games/useCountdown';
+import { ReactionRaceTv } from '../games/ReactionRace';
 
 const DeadshiftTv = lazy(() => import('../games/DeadshiftTv').then((module) => ({ default: module.DeadshiftTv })));
 
@@ -34,6 +36,7 @@ export function TvScreen() {
   const [connected, setConnected] = useState(socket.connected);
   const [remoteToken, setRemoteToken] = useState<string | null>(null);
   const [remoteQr, setRemoteQr] = useState<string | null>(null);
+  useRoomTheme(room?.theme);
 
   const createRoom = useCallback(() => {
     setError(null);
@@ -178,11 +181,13 @@ export function TvScreen() {
         ) : room.doodle ? (
           <DoodleTv view={room.doodle} players={room.players} language={lang} />
         ) : room.deadshift ? (
-          <Suspense fallback={<p>{t(lang, 'dsLoading')}</p>}><DeadshiftTv view={room.deadshift} players={room.players} language={lang} /></Suspense>
+          <Suspense fallback={<p>{t(lang, 'dsLoading')}</p>}><DeadshiftTv view={room.deadshift} players={room.players} language={lang} theme={room.theme} /></Suspense>
         ) : room.gunrunners ? (
-          <GunrunnersTv view={room.gunrunners} language={lang} />
+          <GunrunnersTv view={room.gunrunners} language={lang} theme={room.theme} />
         ) : room.tower ? (
-          <TowerBlastersTv view={room.tower} language={lang} />
+          <TowerBlastersTv view={room.tower} language={lang} theme={room.theme} />
+        ) : room.reactionRace ? (
+          <ReactionRaceTv view={room.reactionRace} language={lang} />
         ) : (
           <div className="tv-center">
             <p className="eyebrow">{t(lang, 'nowPlaying')}</p>
@@ -192,9 +197,12 @@ export function TvScreen() {
         )}
         </PauseContext.Provider>
         {room.paused && <div className="pause-banner" role="status">{t(lang, 'paused')}</div>}
-        <button type="button" className="btn back-to-lobby" onClick={() => socket.emit('tv:back-to-lobby')}>
-          {t(lang, 'backToLobby')}
-        </button>
+        <div className="tv-actions">
+          <button type="button" className="btn back-to-lobby" onClick={() => socket.emit('tv:back-to-lobby')}>
+            {t(lang, 'backToLobby')}
+          </button>
+          <RoomThemeButton room={room} connected={connected} />
+        </div>
         {remoteCode}
       </main>
     );
@@ -230,18 +238,21 @@ export function TvScreen() {
 
         <div className="lobby-heading">
           <h2>{t(lang, 'pickGame')}</h2>
-          <div className="language-toggle" role="group" aria-label={t(lang, 'languageHeading')}>
-            {LANGUAGES.map((code: Language) => (
-              <button
-                key={code}
-                type="button"
-                className={`btn ${lang === code ? 'primary' : ''}`}
-                aria-pressed={lang === code}
-                onClick={() => socket.emit('tv:set-language', code, () => undefined)}
-              >
-                {LANGUAGE_LABELS[code]}
-              </button>
-            ))}
+          <div className="lobby-tools">
+            <div className="language-toggle" role="group" aria-label={t(lang, 'languageHeading')}>
+              {LANGUAGES.map((code: Language) => (
+                <button
+                  key={code}
+                  type="button"
+                  className={`btn ${lang === code ? 'primary' : ''}`}
+                  aria-pressed={lang === code}
+                  onClick={() => socket.emit('tv:set-language', code, () => undefined)}
+                >
+                  {LANGUAGE_LABELS[code]}
+                </button>
+              ))}
+            </div>
+            <RoomThemeButton room={room} connected={connected} />
           </div>
         </div>
         <div className="game-grid">
@@ -253,7 +264,7 @@ export function TvScreen() {
               onClick={() => socket.emit('tv:select-game', game.id)}
             >
               <strong>{game.name}</strong>
-              <span>{game.description}</span>
+              <span>{game.description[lang]}</span>
               <small>{t(lang, 'playersRange', { min: game.minPlayers, max: game.maxPlayers })}</small>
             </button>
           ))}

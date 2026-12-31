@@ -19,6 +19,7 @@ npm run dev
 - Scan the QR code with a phone on the same Wi-Fi network. The phone opens the controller page and asks for a name.
 - Pick a game on the TV and press start once the player count is in range.
 - To control the TV from a phone without joining as a player, scan the separate **TV remote** QR code. The remote can configure and start games, pause or resume a game, and return to the lobby. Anyone with this private QR code can control the room, so share it only with trusted people.
+- Rooms start in **Island day**. The TV or its paired remote can switch to **Island night** at any time. The theme applies to the whole room, including players who join later, and stays selected when you return to the lobby.
 
 When opened on `localhost`, the TV uses the server's LAN address for the join link. Otherwise it uses the address shown in the TV browser. If a local QR code points at the wrong address, check that the TV and phones share a network.
 
@@ -119,6 +120,12 @@ Two to eight players race three laps around Rustbowl Run. The TV displays a foll
 Collect crates for one power-up at a time: Nitro boosts speed, Rockets chase a racer ahead, Oil leaves a hazard behind, Shields block one hit, and Shockwaves hit nearby racers ahead. Racers further behind have a better chance of offensive items and boosts. Wrecks and other vehicles are obstacles. The track is a lane-based arcade simulation: cars follow the circuit while steering changes their lateral position.
 
 The race ends when everyone finishes or 45 seconds after the first finisher; unfinished or disconnected racers are marked DNF. A five-minute maximum prevents an idle race from running forever. Game logic is in [server/src/games/gunrunners.ts](server/src/games/gunrunners.ts). Run focused tests with `node --import tsx --test server/test/gunrunners.test.ts`.
+
+### Reaction Race
+
+Two to twenty players race to 100 distance units through repeating start-light, braking, upshift and hazard-dodging challenges. Tap the phone button when the signal appears: faster reactions move the car further, up to 16 units. A false start moves the car back up to 6 units and locks that player out of the current challenge; missed signals do not move the car. The first player to reach the finish wins.
+
+Signals appear after a random delay and stay open for two seconds. Reaction times are measured by the server, so network latency can affect results; a reliable shared network is recommended. The TV remote pauses the race and its timers. Game logic is in [server/src/games/reaction-race.ts](server/src/games/reaction-race.ts).
 
 ## Known limitations
 

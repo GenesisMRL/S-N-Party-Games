@@ -6,6 +6,7 @@ import {
   type Language, type Result, type RoomState, type TowerTeamCount,
 } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
+import { RoomThemeButton, useRoomTheme } from '../lib/roomTheme';
 import { ParanormalLobbySetup } from '../games/ParanormalTv';
 
 export function TvRemote() {
@@ -14,6 +15,7 @@ export function TvRemote() {
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(socket.connected);
   const [teamName, setTeamName] = useState('');
+  useRoomTheme(room?.theme);
 
   useEffect(() => {
     const token = window.location.hash.slice(1);
@@ -66,6 +68,7 @@ export function TvRemote() {
   return <main className="controller remote-controller">
     <h1>{t(lang, 'tvRemote')}</h1>
     <p>{t(lang, 'roomLabel')} {room.code} · {t(lang, 'playersHeading', { count: room.players.length })}</p>
+    <RoomThemeButton room={room} connected={connected} />
     {!connected && <p className="error">{t(lang, 'reconnecting')}</p>}
     {error && <p className="error" role="alert">{error}</p>}
     {room.phase === 'playing' ? <div className="stack">

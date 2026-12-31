@@ -4,16 +4,19 @@ import type { ParanormalAction, ParanormalPrivateView, ParanormalRole, Paranorma
 import type { DeadshiftAction, DeadshiftInput, DeadshiftView } from './deadshift.js';
 import type { GunrunnersInput, GunrunnersView } from './gunrunners.js';
 import type { TowerInput, TowerSetup, TowerShopItem, TowerTeamCount, TowerView } from './tower-blasters.js';
+import type { ReactionRaceView } from './reaction-race.js';
 
 export const ROOM_CODE_LENGTH = 4;
 export const MAX_NAME_LENGTH = 16;
 // Netlify's /socket.io/* route needs a non-empty path segment.
 export const SOCKET_IO_PATH = '/socket.io/connect';
+export const ROOM_THEMES = ['day', 'night'] as const;
+export type RoomTheme = (typeof ROOM_THEMES)[number];
 
 export interface GameInfo {
   id: string;
   name: string;
-  description: string;
+  description: Record<Language, string>;
   minPlayers: number;
   maxPlayers: number;
 }
@@ -23,49 +26,49 @@ export const GAMES: GameInfo[] = [
   {
     id: 'trivia-royale',
     name: 'Trivia Royale',
-    description: 'Vote on themes, bet your points, then hold your tower. Only one survives.',
+    description: { en: 'Vote on themes, bet your points, then hold your tower. Only one survives.', pt: 'Vote nos temas, aposte os seus pontos e defenda a sua torre. Só um sobrevive.' },
     minPlayers: 2,
     maxPlayers: 20,
   },
   {
     id: 'paranormal-village',
     name: 'Paranormal Village',
-    description: 'Werewolves of Miller\'s Hollow: hunt the wolves by night, hang suspects by day.',
+    description: { en: 'Werewolves of Miller\'s Hollow: hunt the wolves by night, hang suspects by day.', pt: 'Descubra os lobisomens durante a noite e vote nos suspeitos durante o dia.' },
     minPlayers: 8,
     maxPlayers: 18,
   },
   {
     id: 'deadshift',
     name: 'DeadShift',
-    description: 'Fight together through endless waves of the undead.',
+    description: { en: 'Fight together through endless waves of the undead.', pt: 'Lutem juntos contra vagas intermináveis de mortos-vivos.' },
     minPlayers: 2,
     maxPlayers: 8,
   },
   {
     id: 'gunrunners',
     name: 'Gunrunners',
-    description: 'Race through the wasteland and fight for the finish.',
+    description: { en: 'Race through the wasteland and fight for the finish.', pt: 'Corra pelo deserto e lute até à meta.' },
     minPlayers: 2,
     maxPlayers: 8,
   },
   {
     id: 'tower-blasters',
     name: 'Tower Blasters',
-    description: 'Take turns blasting rivals across a destructible battlefield.',
+    description: { en: 'Take turns blasting rivals across a destructible battlefield.', pt: 'Revezem-se a disparar contra os rivais num campo de batalha destrutível.' },
     minPlayers: 2,
     maxPlayers: 20,
   },
   {
     id: 'reaction-race',
     name: 'Reaction Race',
-    description: 'Tap the moment the screen turns green.',
+    description: { en: 'React to racing challenges and be first across the finish line.', pt: 'Reaja aos desafios da corrida e seja o primeiro a chegar à meta.' },
     minPlayers: 2,
     maxPlayers: 20,
   },
   {
     id: 'doodle-duel',
     name: 'Doodle Duel',
-    description: 'Draw on your phone, guess on the TV.',
+    description: { en: 'Draw on your phone, guess on the TV.', pt: 'Desenhe no telemóvel e adivinhe o que aparece na TV.' },
     minPlayers: 3,
     maxPlayers: 20,
   },
@@ -145,6 +148,7 @@ export * from './doodle.js';
 export * from './deadshift.js';
 export * from './gunrunners.js';
 export * from './tower-blasters.js';
+export * from './reaction-race.js';
 
 export interface RoomState {
   code: string;
@@ -153,6 +157,7 @@ export interface RoomState {
   paused: boolean;
   /** Language for the TV, phones, and question text. Changed from the lobby only. */
   language: Language;
+  theme: RoomTheme;
   selectedGameId: string | null;
   /** Live Trivia Royale state while that game runs; null otherwise. */
   game: TriviaRoyaleView | null;
@@ -167,6 +172,7 @@ export interface RoomState {
   gunrunners: GunrunnersView | null;
   towerSetup: TowerSetup;
   tower: TowerView | null;
+  reactionRace: ReactionRaceView | null;
 }
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -178,6 +184,7 @@ export interface ClientToServerEvents {
   'tv:set-paused': (paused: boolean, ack: (result: Result<null>) => void) => void;
   'tv:select-game': (gameId: string) => void;
   'tv:set-language': (language: Language, ack: (result: Result<null>) => void) => void;
+  'tv:set-theme': (theme: RoomTheme, ack: (result: Result<null>) => void) => void;
   'tv:start-game': () => void;
   'tv:back-to-lobby': () => void;
   'player:join': (
@@ -202,6 +209,7 @@ export interface ClientToServerEvents {
   'player:tower-fire': (input: TowerInput, ack: (result: Result<null>) => void) => void;
   'player:tower-jump': (ack: (result: Result<null>) => void) => void;
   'player:tower-buy': (item: TowerShopItem, ack: (result: Result<null>) => void) => void;
+  'player:reaction': (payload: { round: number; sawSignal: boolean }, ack: (result: Result<null>) => void) => void;
 }
 
 export interface ServerToClientEvents {
