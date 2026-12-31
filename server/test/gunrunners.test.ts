@@ -118,6 +118,19 @@ test('collisions separate cars and trailing drivers receive catch-up items', () 
   assert.ok(a.speed < 100 && b.speed < 100);
 });
 
+test('cars can bump when they meet on opposite sides of the lap marker', () => {
+  const game = new Gunrunners(drivers, () => {});
+  game.advance(3000);
+  const [a, b] = Reflect.get(game, 'racers');
+  a.distance = GUNRUNNERS_LAP_LENGTH - 6;
+  b.distance = 6;
+  a.lane = b.lane = 0;
+  a.speed = b.speed = 100;
+  game.advance(50);
+  assert.ok(a.lateralSpeed * b.lateralSpeed < 0);
+  assert.ok(Math.abs(a.lane - b.lane) >= 28);
+});
+
 test('three laps finish in order and disconnected racers are marked DNF', () => {
   const game = new Gunrunners(drivers, () => {});
   game.advance(3000);

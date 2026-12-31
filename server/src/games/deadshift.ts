@@ -1,5 +1,5 @@
 import {
-  DEADSHIFT_COSTS, DEADSHIFT_MAPS, DEADSHIFT_MAX_UPGRADE, DEADSHIFT_WEAPONS,
+  DEADSHIFT_COSTS, DEADSHIFT_MAPS, DEADSHIFT_MAX_UPGRADE, DEADSHIFT_WEAPONS, deadshiftGate, nearDeadshiftGate,
   type DeadshiftAction, type DeadshiftEnemyType, type DeadshiftInput, type DeadshiftLeaderboardEntry,
   type DeadshiftMap, type DeadshiftPlayer, type DeadshiftUpgrade, type DeadshiftView, type DeadshiftWeapon,
 } from '../shared.js';
@@ -7,7 +7,7 @@ import { readDeadshiftLeaderboard, saveDeadshiftScore } from './deadshift-leader
 
 const BREAK_MS = 30_000;
 const PLAYER_SPEED = 190;
-const BULLET_SPEED = 720;
+const BULLET_SPEED = 1350;
 const INPUT_TIMEOUT = 500;
 const WEAPON_IDS: DeadshiftWeapon[] = ['pistol', 'shotgun', 'rifle', 'smg'];
 const UPGRADE_IDS: DeadshiftUpgrade[] = ['damage', 'fireRate', 'reload', 'magazine'];
@@ -25,6 +25,7 @@ interface PlayerState extends DeadshiftPlayer {
 }
 interface Enemy {
   id: number; type: DeadshiftEnemyType; x: number; y: number; health: number; maxHealth: number; nextAttack: number;
+  detour?: { x: number; y: number; until: number };
 }
 interface Bullet {
   id: number; x: number; y: number; dx: number; dy: number; damage: number; owner: string; life: number;
@@ -49,11 +50,13 @@ export class DeadShift {
   private readonly enemies: Enemy[] = [];
   private readonly bullets: Bullet[] = [];
   private readonly explosions: { id: number; x: number; y: number; until: number }[] = [];
+  private readonly impacts: { id: number; x: number; y: number; kind: 'blood' | 'spark'; until: number }[] = [];
   private readonly turrets: Turret[] = [];
   private stage: DeadshiftView['stage'] = 'wave';
   private round = 1;
   private roundsSurvived = 0;
   private kills = 0;
+  private shotCount = 0;
   private time = 0;
   private breakUntil = 0;
   private remaining = 0;
@@ -194,7 +197,9 @@ export class DeadShift {
       }
       case 'open': {
         const section = this.map.sections.find((s) => s.id === action.sectionId);
-        if (!section || this.open.has(section.id) || !section.neighbors.some((id) => this.open.has(id))) return 'Section cannot be opened.';
+        const approaches = section && this.map.sections.filter((side) => section.neighbors.includes(side.id) && this.open.has(side.id));
+        if (!section || this.open.has(section.id) || !approaches?.length) return 'Section cannot be opened.';
+        if (!approaches.some((side) => nearDeadshiftGate(player, section, side))) return 'Move closer to the gate.';
         if (player.money < section.cost) return 'Not enough money.';
         player.money -= section.cost;
         this.open.add(section.id);
@@ -210,11 +215,13 @@ export class DeadShift {
       stage: this.stage, round: this.round, roundsSurvived: this.roundsSurvived,
       breakMs: this.stage === 'break' ? Math.max(0, this.breakUntil - this.time) : 0,
       kills: this.kills, team: this.team, map: this.map, openSections: [...this.open],
+      shotCount: this.shotCount,
       players: this.players.map(({ input: _input, lastInput: _lastInput, nextShot: _nextShot, reloadUntil: _reloadUntil, ...player }) => ({
         ...player, weapons: [...player.weapons], upgrades: structuredClone(player.upgrades),
       })),
       enemies: this.enemies.map(({ id, type, x, y, health, maxHealth }) => ({ id, type, x, y, health, maxHealth })),
-      bullets: this.bullets.map(({ id, x, y }) => ({ id, x, y })),
+      bullets: this.bullets.map(({ id, x, y, dx, dy }) => ({ id, x, y, angle: Math.atan2(dy, dx) })),
+      impacts: this.impacts.map(({ id, x, y, kind, until }) => ({ id, x, y, kind, remainingMs: Math.max(0, until - this.time) })),
       explosions: this.explosions.map(({ id, x, y, until }) => ({ id, x, y, remainingMs: Math.max(0, until - this.time) })),
       turrets: this.turrets.map(({ id, x, y }) => ({ id, x, y })),
       leaderboard: this.leaderboard, leaderboardError: this.leaderboardError,
@@ -227,6 +234,9 @@ export class DeadShift {
     const dt = ms / 1000;
     for (let i = this.explosions.length - 1; i >= 0; i--) {
       if (this.explosions[i].until <= this.time) this.explosions.splice(i, 1);
+    }
+    for (let i = this.impacts.length - 1; i >= 0; i--) {
+      if (this.impacts[i].until <= this.time) this.impacts.splice(i, 1);
     }
     if (this.stage === 'break' && this.time >= this.breakUntil) {
       this.round++;
@@ -269,21 +279,36 @@ export class DeadShift {
       const dx = bullet.x - oldX;
       const dy = bullet.y - oldY;
       const lengthSquared = dx * dx + dy * dy;
+      const steps = Math.max(1, Math.ceil(Math.sqrt(lengthSquared) / 5));
+      let wall = Infinity;
+      for (let i = 1; i <= steps; i++) {
+        if (!this.inside(oldX + dx * i / steps, oldY + dy * i / steps, 0)) { wall = i / steps; break; }
+      }
       const hit = this.enemies.map((enemy) => {
         const along = lengthSquared ? Math.max(0, Math.min(1, ((enemy.x - oldX) * dx + (enemy.y - oldY) * dy) / lengthSquared)) : 0;
         return { enemy, along, distance: Math.hypot(enemy.x - oldX - along * dx, enemy.y - oldY - along * dy) };
-      }).filter(({ enemy, distance }) => distance <= ENEMIES[enemy.type].radius + 5)
+      }).filter(({ enemy, along, distance }) => along < wall && distance <= ENEMIES[enemy.type].radius + 5)
         .sort((a, b) => a.along - b.along)[0]?.enemy;
       if (hit) this.damageEnemy(hit, bullet.damage, bullet.owner);
-      if (hit || bullet.life <= 0 || !this.inside(bullet.x, bullet.y, 0)) this.bullets.splice(this.bullets.indexOf(bullet), 1);
+      if (!hit && Number.isFinite(wall)) this.impact(oldX + dx * wall, oldY + dy * wall, 'spark');
+      if (hit || Number.isFinite(wall) || bullet.life <= 0) this.bullets.splice(this.bullets.indexOf(bullet), 1);
     }
     for (const enemy of this.enemies) {
       const target = this.players.filter((p) => p.alive && p.connected)
         .sort((a, b) => Math.hypot(a.x - enemy.x, a.y - enemy.y) - Math.hypot(b.x - enemy.x, b.y - enemy.y))[0];
       if (!target) break;
       const distance = Math.hypot(target.x - enemy.x, target.y - enemy.y);
-      if (distance > ENEMIES[enemy.type].radius + 14) {
-        const waypoint = this.waypoint(enemy, target);
+      const radius = ENEMIES[enemy.type].radius;
+      if (distance > radius + 14 || !this.clearPath(enemy, target, 0)) {
+        const goal = this.waypoint(enemy, target);
+        let waypoint = goal;
+        if (!this.clearPath(enemy, goal, radius)) {
+          if (!enemy.detour || enemy.detour.until <= this.time || Math.hypot(enemy.x - enemy.detour.x, enemy.y - enemy.detour.y) < 9) {
+            const corner = this.detour(enemy, goal, radius);
+            enemy.detour = { ...corner, until: this.time + 650 };
+          }
+          waypoint = enemy.detour;
+        } else enemy.detour = undefined;
         const dx = waypoint.x - enemy.x;
         const dy = waypoint.y - enemy.y;
         const length = Math.hypot(dx, dy);
@@ -293,6 +318,7 @@ export class DeadShift {
         const absorbed = Math.min(target.armor, damage * 0.6);
         target.armor -= absorbed;
         target.health = Math.max(0, target.health - (damage - absorbed));
+        this.impact(target.x, target.y, 'blood');
         if (target.health <= 0) target.alive = false;
         enemy.nextAttack = this.time + 1000;
       }
@@ -315,6 +341,7 @@ export class DeadShift {
 
   private shoot(player: PlayerState): void {
     if (player.reloading || this.time < player.nextShot) return;
+    this.shotCount++;
     const weapon = DEADSHIFT_WEAPONS[player.weapon];
     const upgrades = player.upgrades[player.weapon];
     for (let i = 0; i < weapon.pellets; i++) {
@@ -330,10 +357,17 @@ export class DeadShift {
   }
 
   private fire(x: number, y: number, angle: number, damage: number, owner: string): void {
-    this.bullets.push({ id: this.nextId++, x, y, dx: Math.cos(angle) * BULLET_SPEED, dy: Math.sin(angle) * BULLET_SPEED, damage, owner, life: 1300 });
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    this.bullets.push({ id: this.nextId++, x: x + dx * 14, y: y + dy * 14, dx: dx * BULLET_SPEED, dy: dy * BULLET_SPEED, damage, owner, life: 700 });
+  }
+
+  private impact(x: number, y: number, kind: 'blood' | 'spark') {
+    if (this.impacts.length >= 48) this.impacts.shift();
+    this.impacts.push({ id: this.nextId++, x, y, kind, until: this.time + 450 });
   }
 
   private damageEnemy(enemy: Enemy, damage: number, owner: string): void {
+    this.impact(enemy.x, enemy.y, 'blood');
     enemy.health -= damage;
     if (enemy.health > 0) return;
     const index = this.enemies.indexOf(enemy);
@@ -348,8 +382,49 @@ export class DeadShift {
   }
 
   private inside(x: number, y: number, radius: number): boolean {
-    return [[x - radius, y], [x + radius, y], [x, y - radius], [x, y + radius]].every(([px, py]) =>
+    return !this.map.obstacles?.some((o) => this.open.has(o.sectionId) &&
+      Math.abs(x - o.x) < o.width / 2 + radius && Math.abs(y - o.y) < o.height / 2 + radius) &&
+      [[x - radius, y], [x + radius, y], [x, y - radius], [x, y + radius]].every(([px, py]) =>
       this.map.sections.some((s) => this.open.has(s.id) && px >= s.x && px <= s.x + s.width && py >= s.y && py <= s.y + s.height));
+  }
+
+  private clearPath(from: { x: number; y: number }, to: { x: number; y: number }, radius: number) {
+    const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 10));
+    for (let i = 1; i <= steps; i++) {
+      if (!this.inside(from.x + (to.x - from.x) * i / steps, from.y + (to.y - from.y) * i / steps, radius)) return false;
+    }
+    return true;
+  }
+
+  private detour(from: { x: number; y: number }, target: { x: number; y: number }, radius: number) {
+    const points = [from, target];
+    for (const o of this.map.obstacles ?? []) {
+      if (!this.open.has(o.sectionId) || Math.hypot(o.x - from.x, o.y - from.y) > 510) continue;
+      for (const x of [-1, 1]) for (const y of [-1, 1]) {
+        points.push({ x: o.x + x * (o.width / 2 + radius + 7), y: o.y + y * (o.height / 2 + radius + 7) });
+      }
+    }
+    const distance = points.map(() => Infinity), previous = points.map(() => 0);
+    const visited = new Set<number>();
+    distance[0] = 0;
+    while (visited.size < points.length) {
+      let nearest = -1;
+      for (let i = 0; i < points.length; i++) {
+        if (!visited.has(i) && distance[i] < (nearest === -1 ? Infinity : distance[nearest])) nearest = i;
+      }
+      if (nearest === -1 || nearest === 1) break;
+      visited.add(nearest);
+      for (let i = 1; i < points.length; i++) {
+        const cost = distance[nearest] + Math.hypot(points[i].x - points[nearest].x, points[i].y - points[nearest].y);
+        if (!visited.has(i) && cost < distance[i] && this.clearPath(points[nearest], points[i], radius)) {
+          distance[i] = cost;
+          previous[i] = nearest;
+        }
+      }
+    }
+    let node = 1;
+    while (previous[node]) node = previous[node];
+    return points[node];
   }
 
   private move(entity: { x: number; y: number }, dx: number, dy: number, radius: number): void {
@@ -373,7 +448,11 @@ export class DeadShift {
         const first = current.first || next;
         if (next === end.id) {
           const nextSection = this.map.sections.find((s) => s.id === first)!;
-          return { x: nextSection.x + nextSection.width / 2, y: nextSection.y + nextSection.height / 2 };
+          const gate = deadshiftGate(start, nextSection);
+          return {
+            x: gate.x + Math.sign(nextSection.x - start.x) * 55,
+            y: gate.y + Math.sign(nextSection.y - start.y) * 55,
+          };
         }
         visited.add(next);
         queue.push({ id: next, first });
@@ -396,7 +475,11 @@ export class DeadShift {
     for (let i = 0; i < 20; i++) {
       x = section.x + 30 + Math.random() * (section.width - 60);
       y = section.y + 30 + Math.random() * (section.height - 60);
-      if (this.players.filter((p) => p.alive && p.connected).every((p) => Math.hypot(p.x - x, p.y - y) > 300)) break;
+      if (this.inside(x, y, 27) && this.players.filter((p) => p.alive && p.connected).every((p) => Math.hypot(p.x - x, p.y - y) > 300)) break;
+    }
+    if (!this.inside(x, y, 27)) {
+      x = section.x + section.width / 2;
+      y = section.y + 42;
     }
     const roll = Math.random();
     const type: DeadshiftEnemyType = this.round >= 3 && roll < Math.min(0.22, this.round * 0.025) ? 'brute'

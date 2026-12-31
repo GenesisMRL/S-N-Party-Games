@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   GUNRUNNERS_LAP_LENGTH, GUNRUNNERS_ROAD_HALF_WIDTH, gunrunnersTrackBend, t,
-  type GunrunnersRacer, type GunrunnersView, type Language, type Player, type RoomTheme,
+  type GunrunnersHazard, type GunrunnersRacer, type GunrunnersView, type Language, type Player, type RoomTheme,
 } from '@sn-party-games/shared';
 import { Character, characterLook, paintCharacter } from './Character';
 import type { mountWasteland } from './gunrunners-scene';
@@ -111,7 +111,7 @@ function drawRace(canvas: HTMLCanvasElement, view: GunrunnersView, racer: Gunrun
     }
   }
 
-  type ObjectToDraw = { distance: number; lane: number; kind: 'pickup' | 'wreck' | 'slick' | 'rocket' | 'racer' | 'scenery'; racer?: GunrunnersRacer };
+  type ObjectToDraw = { distance: number; lane: number; kind: GunrunnersHazard | 'pickup' | 'rocket' | 'racer' | 'scenery'; racer?: GunrunnersRacer };
   const objects: ObjectToDraw[] = [];
   for (const pickup of view.pickups) if (pickup.available) objects.push({
     distance: relativeDistance(racer.distance, pickup.distance), lane: pickup.lane, kind: 'pickup',
@@ -138,13 +138,25 @@ function drawRace(canvas: HTMLCanvasElement, view: GunrunnersView, racer: Gunrun
       const character = players.find((player) => player.id === object.racer?.id)?.character;
       car(ctx, point.x, point.y, size, characterLook(character).outfit, object.racer.shielded, character);
       ctx.fillStyle = '#fff2d6'; ctx.font = `bold ${Math.max(9, size * 15)}px sans-serif`; ctx.textAlign = 'center';
-      ctx.fillText(object.racer.name, point.x, point.y - size * 35);
+      ctx.fillText(`P${object.racer.position} · ${object.racer.name}`, point.x, point.y - size * 35);
     } else if (object.kind === 'pickup') {
       ctx.save(); ctx.translate(point.x, point.y - 20 * size); ctx.rotate(Math.PI / 4);
       ctx.fillStyle = '#d7ad50'; ctx.fillRect(-10 * size, -10 * size, 20 * size, 20 * size);
       ctx.strokeStyle = '#ffefab'; ctx.lineWidth = Math.max(1, 2 * size); ctx.strokeRect(-10 * size, -10 * size, 20 * size, 20 * size); ctx.restore();
     } else if (object.kind === 'slick') {
       ctx.fillStyle = '#181b1c'; ctx.beginPath(); ctx.ellipse(point.x, point.y, 22 * size, 6 * size, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (object.kind === 'barricade') {
+      ctx.fillStyle = '#9b432f'; ctx.fillRect(point.x - 20 * size, point.y - 16 * size, 40 * size, 16 * size);
+      ctx.fillStyle = '#e9c18a';
+      for (let i = -2; i < 2; i++) ctx.fillRect(point.x + i * 8 * size, point.y - 14 * size, 4 * size, 11 * size);
+    } else if (object.kind === 'tires' || object.kind === 'gravel') {
+      ctx.fillStyle = object.kind === 'tires' ? '#1e2125' : '#b4a28d';
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.ellipse(point.x + (i % 3 - 1) * 11 * size, point.y - (i < 3 ? 5 : 10) * size,
+          (object.kind === 'tires' ? 7 : 4) * size, 3 * size, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (object.kind === 'wreck') {
       ctx.fillStyle = '#48312b'; ctx.fillRect(point.x - 16 * size, point.y - 18 * size, 32 * size, 18 * size);
       ctx.fillStyle = '#8e5438'; ctx.fillRect(point.x - 12 * size, point.y - 23 * size, 24 * size, 6 * size);
@@ -175,6 +187,8 @@ function drawRace(canvas: HTMLCanvasElement, view: GunrunnersView, racer: Gunrun
     }
   }
   car(ctx, WIDTH / 2, HEIGHT - 8, 1.8, characterLook(character).outfit, racer.shielded, character);
+  ctx.fillStyle = '#f9d99d'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(`P${racer.position}`, WIDTH / 2, HEIGHT - 76);
   if (racer.boosting) {
     ctx.fillStyle = '#f9ba56'; ctx.beginPath(); ctx.moveTo(WIDTH / 2 - 9, HEIGHT - 5);
     ctx.lineTo(WIDTH / 2, HEIGHT - 23); ctx.lineTo(WIDTH / 2 + 9, HEIGHT - 5); ctx.fill();

@@ -106,3 +106,18 @@ test('all Trivia acts wait at untimed rules and the final act opens a ten-second
     assert.equal(game.view().stage, 'question');
   } finally { game.dispose(); }
 });
+
+test('Trivia reveals the first correct player only after a question closes', () => {
+  const game = new TriviaRoyale(['a', 'b', 'c'], 'en', () => {});
+  try {
+    game.start();
+    game.continueRules(1);
+    for (const id of ['a', 'b', 'c']) game.vote(id, 0);
+    const correct = Reflect.get(game, 'question').correctIndex;
+    game.answer('a', (correct + 1) % 4);
+    game.answer('c', correct);
+    assert.equal(game.view().reveal, null);
+    game.answer('b', correct);
+    assert.equal(game.view().reveal?.firstCorrectId, 'c');
+  } finally { game.dispose(); }
+});

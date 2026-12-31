@@ -110,16 +110,18 @@ export function GunrunnersController({ playerId, view, language: lang }: {
       <p>{t(lang, 'grPosition', { position: racer.position, total: view.racers.length })}</p>
       {view.stage !== 'finished' && <p>{t(lang, 'grWaiting')}</p>}
     </div> : <>
-      <div className="gr-phone-status">
-        <span className="gr-speed">{view.stage === 'countdown' ? `${t(lang, 'grGetReady')} · ${Math.ceil(view.countdownMs / 1000)}` : <><b>{Math.round(racer.speed)}</b> km/h</>}</span>
-        {racer.driftCharge >= 700 && <span>{t(lang, 'grDriftReady')}</span>}
-      </div>
-      <div className="gr-phone-actions">
-        <button type="button" onClick={() => act('recover')} disabled={view.stage !== 'racing'}>{t(lang, 'grRecover')}</button>
-        <button type="button" className="gr-item" onClick={() => act('item')} disabled={!racer.item || view.stage !== 'racing'}>{racer.item ? `${t(lang, 'grUse')} · ${t(lang, itemNames[racer.item])}` : t(lang, 'grNoItem')}</button>
-      </div>
-      {error && <p className="error" role="alert">{error}</p>}
-      <p className="gr-phone-hint">{t(lang, view.stage === 'countdown' ? 'grStartHint' : 'grHint')}</p>
+      <section className="gr-cockpit">
+        <div className="gr-phone-status">
+          <span className="gr-speed">{view.stage === 'countdown' ? `${t(lang, 'grGetReady')} · ${Math.ceil(view.countdownMs / 1000)}` : <><b>{Math.round(racer.speed)}</b> km/h</>}</span>
+          {racer.driftCharge >= 700 && <span>{t(lang, 'grDriftReady')}</span>}
+        </div>
+        <div className="gr-phone-actions">
+          <button type="button" onClick={() => act('recover')} disabled={view.stage !== 'racing'}>{t(lang, 'grRecover')}</button>
+          <button type="button" className="gr-item" onClick={() => act('item')} disabled={!racer.item || view.stage !== 'racing'}>{racer.item ? `${t(lang, 'grUse')} · ${t(lang, itemNames[racer.item])}` : t(lang, 'grNoItem')}</button>
+        </div>
+        {error && <p className="error" role="alert">{error}</p>}
+        <p className="gr-phone-hint">{t(lang, view.stage === 'countdown' ? 'grStartHint' : 'grHint')}</p>
+      </section>
       <div className="gr-driving">
         <div className="gr-steering">
           <Thumbstick axis="horizontal" icon="↔" label={t(lang, 'grSteer')} onChange={(x) => { held.current.steer = x; send(); }} />

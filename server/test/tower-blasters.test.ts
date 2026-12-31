@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { TOWER_CELL, TOWER_GRAVITY, TOWER_TURN_MS, TOWER_WIDTH, towerSetupValid, towerShotSpeed } from '../src/shared.js';
+import { TOWER_CELL, TOWER_GRAVITY, TOWER_HEIGHT, TOWER_TURN_MS, TOWER_WIDTH, towerSetupValid, towerShotSpeed } from '../src/shared.js';
 import { TowerBlasters } from '../src/games/tower-blasters.js';
 
 const players = [{ id: 'a', name: 'Ash' }, { id: 'b', name: 'Bolt' }, { id: 'c', name: 'Cinder' }];
@@ -41,6 +41,32 @@ test('turns time out and only the active player can move or shoot', () => {
   game.advance(1);
   assert.equal(game.view().activeId, 'b');
   assert.equal(game.view().remainingMs, TOWER_TURN_MS);
+});
+
+test('each fighter regains their own angle and power on their next turn', () => {
+  const game = new TowerBlasters(players.slice(0, 2), { teamCount: 0, teams: {} }, () => {}, () => .5);
+  game.setInput('a', { ...shot, angle: 126, power: 88 });
+  game.advance(TOWER_TURN_MS);
+  assert.deepEqual(game.view().aim, { angle: 45, power: 70, weapon: 'launcher' });
+  game.setInput('b', { ...shot, angle: 32, power: 57 });
+  game.advance(TOWER_TURN_MS);
+  assert.deepEqual(game.view().aim, { angle: 126, power: 88, weapon: 'launcher' });
+});
+
+test('generated caves have air between solid roof and floor cells, and fighters spawn in air', () => {
+  const game = new TowerBlasters(players, { teamCount: 0, teams: {} }, () => {}, () => .5);
+  const view = game.view();
+  const bytes = Buffer.from(view.terrain, 'base64');
+  const solid = (x: number, y: number) => {
+    const index = y * TOWER_WIDTH + x;
+    return !!(bytes[index >> 3] & (1 << (index & 7)));
+  };
+  assert.ok(Array.from({ length: TOWER_WIDTH }, (_, x) =>
+    Array.from({ length: TOWER_HEIGHT }, (_, y) => solid(x, y) ? '#' : '.').join('')
+  ).some((column) => /#\.{3,}#/.test(column)));
+  for (const { x, y } of view.players) {
+    assert.equal(solid(Math.floor(x / TOWER_CELL), Math.floor(y / TOWER_CELL)), false);
+  }
 });
 
 test('shots destroy terrain and progress to the next turn after resolving', () => {

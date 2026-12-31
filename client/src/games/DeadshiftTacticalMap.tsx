@@ -1,4 +1,4 @@
-import { t, type DeadshiftView, type Language } from '@sn-party-games/shared';
+import { deadshiftGate, t, type DeadshiftView, type Language } from '@sn-party-games/shared';
 
 export function DeadshiftTacticalMap({ view, language }: { view: DeadshiftView; language: Language }) {
   const sections = view.map.sections.filter((section) => view.openSections.includes(section.id));
@@ -14,8 +14,18 @@ export function DeadshiftTacticalMap({ view, language }: { view: DeadshiftView; 
         <rect x={section.x} y={section.y} width={section.width} height={section.height} fill="#343f45" stroke="#75847f" strokeWidth="5" />
         <path d={`M${section.x} ${section.y + section.height / 2}h${section.width}M${section.x + section.width / 2} ${section.y}v${section.height}`} stroke="#242b2e" strokeWidth="118" />
       </g>)}
+      {view.map.obstacles?.filter(({ sectionId }) => view.openSections.includes(sectionId)).map((o) =>
+        <rect key={`${o.x}:${o.y}`} x={o.x - o.width / 2} y={o.y - o.height / 2} width={o.width} height={o.height}
+          fill={o.type === 'planter' ? '#546c4d' : '#596366'} stroke="#adb0a5" strokeWidth="2" />)}
+      {sections.flatMap((side) => view.map.sections.filter((next) => !view.openSections.includes(next.id) && side.neighbors.includes(next.id)).map((next) => {
+        const gate = deadshiftGate(side, next);
+        return <circle key={`${side.id}:${next.id}`} cx={gate.x} cy={gate.y} r={dot * 1.5} fill="#f3bd68" stroke="#382d23" strokeWidth={dot / 3} />;
+      }))}
       {view.explosions.map((blast) => <circle key={blast.id} cx={blast.x} cy={blast.y} r="126" fill="none" stroke="#db9559" strokeWidth={dot / 2} />)}
-      {view.bullets.map((bullet) => <circle key={bullet.id} cx={bullet.x} cy={bullet.y} r={dot / 3} fill="#ffe49e" />)}
+      {view.bullets.map((bullet) => <line key={bullet.id} x1={bullet.x} y1={bullet.y} x2={bullet.x - Math.cos(bullet.angle) * dot * 2}
+        y2={bullet.y - Math.sin(bullet.angle) * dot * 2} stroke="#ffe49e" strokeWidth={dot / 4} />)}
+      {view.impacts.map((impact) => <circle key={impact.id} cx={impact.x} cy={impact.y} r={dot * .75}
+        opacity={impact.remainingMs / 450} fill={impact.kind === 'blood' ? '#b54e4c' : '#ffd283'} />)}
       {view.turrets.map((turret) => <rect key={turret.id} x={turret.x - dot} y={turret.y - dot} width={dot * 2} height={dot * 2} fill="#c6d8d1" />)}
       {view.enemies.map((enemy) => <circle key={enemy.id} cx={enemy.x} cy={enemy.y} r={dot * (enemy.type === 'brute' ? 1.8 : 1)} fill={enemy.type === 'runner' ? '#f6bc73' : '#f37f68'} />)}
       {view.players.filter((player) => player.connected).map((player) => <g key={player.id} transform={`translate(${player.x} ${player.y})`}>

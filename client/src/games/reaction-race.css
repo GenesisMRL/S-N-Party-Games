@@ -3,6 +3,25 @@
 .rr-header strong { color: var(--accent); letter-spacing: .13em; }
 .rr-banner { display: flex; align-items: center; gap: clamp(.55rem, 2vw, 1.8rem); padding-block: .5rem; min-height: 100px; }
 .rr-banner h1 { flex: 1; min-width: 0; margin: 0; font-size: clamp(1.1rem, 3vw, 2.4rem); line-height: 1.1; overflow-wrap: anywhere; }
+.rr-cue-overlay {
+  position: fixed; inset: 0; z-index: 20; isolation: isolate; overflow: hidden;
+  background: #080e17; color: #fff8e7; pointer-events: none;
+}
+.rr-cue-overlay .rr-scene { position: absolute; inset: 0; height: auto; border: 0; border-radius: 0; }
+.rr-cue-overlay .rr-scene::after { box-shadow: inset 0 0 12vmin 3vmin #080e17aa; }
+.rr-cue-overlay .rr-cue-mark { top: clamp(1rem, 7vh, 5rem); left: 50%; transform: translateX(-50%) scale(1.35); }
+.rr-cue-caption {
+  display: grid; justify-items: center; gap: .3rem; position: absolute; z-index: 2; inset: auto 8vw 12vh;
+  text-align: center; text-shadow: 0 2px 16px #02070c; font-weight: 900; text-transform: uppercase;
+}
+.rr-cue-caption span { letter-spacing: .2em; font-size: clamp(.85rem, 2vw, 1.4rem); }
+.rr-cue-caption strong { font-size: clamp(2.2rem, 7vw, 6rem); line-height: .98; }
+.rr-cue-overlay.signal::after {
+  content: ''; position: absolute; z-index: 3; inset: 0; border: .65rem solid #ff5656;
+  box-shadow: inset 0 0 3rem #ff311d; animation: rr-border-pulse .48s ease-out 3 alternate both;
+}
+@keyframes rr-border-pulse { from { opacity: 1; } to { opacity: .38; } }
+@media (prefers-reduced-motion: reduce) { .rr-cue-overlay.signal::after { animation: none; } }
 .rr-banner.signal h1 { color: var(--ok); }
 .rr-scene { position: relative; flex: 0 1 clamp(160px, 46vw, 700px); isolation: isolate; overflow: hidden; min-width: 0; height: clamp(110px, 23dvh, 236px); border-radius: 10px; border: 1px solid #b2a2888c; background: linear-gradient(165deg, #1a2b3c 8%, #746968 48%, #b07f65 59%, #3a4546 60%); color: #fff1d2; }
 .rr-scene::after { content: ''; position: absolute; z-index: 1; inset: 0; pointer-events: none; box-shadow: inset 0 0 30px #120e1355; }
@@ -26,20 +45,36 @@
 .rr-driver { flex: 0 0 clamp(80px, 17%, 210px); display: flex; flex-direction: column; justify-content: center; overflow: hidden; font-size: clamp(.65rem, 1.5vw, .95rem); }
 .rr-driver strong > span:not(.player-character), .rr-driver small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rr-driver small { color: var(--muted); font-size: .72em; }
-.rr-road { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--grain), linear-gradient(#333e47, #495661 52%, #333e47); border-block: 1px solid #7d8b8e; }
-.rr-road::before { content: ''; position: absolute; top: 50%; width: 100%; border-top: 1px dashed #9aa4a2; opacity: .5; }
+.rr-road {
+  position: relative; flex: 1; min-width: 0; overflow: hidden;
+  background: repeating-linear-gradient(90deg, #f8f2d4 0 12px, #b93432 12px 24px) top / 100% 3px no-repeat,
+    repeating-linear-gradient(90deg, #b93432 0 12px, #f8f2d4 12px 24px) bottom / 100% 3px no-repeat,
+    var(--grain), linear-gradient(#222831, #454b50 52%, #20252b);
+  box-shadow: inset 0 0 8px #1119;
+}
+.rr-road::before {
+  content: ''; position: absolute; top: 50%; width: 100%; height: 1px;
+  background: repeating-linear-gradient(90deg, transparent 0 16px, #f2eedd81 16px 31px);
+}
 .rr-finish-line { position: absolute; right: 0; height: 100%; width: 10px; background: repeating-conic-gradient(#f4f4e8 0 25%, #1a2024 0 50%) 0 / 8px 8px; }
 .rr-car-position { position: absolute; top: 50%; width: min(64px, 12%); height: 90%; transition: left .22s ease-out, transform .22s ease-out; }
 .rr-car { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 2px #12191e); }
 .rr-phone { min-height: 100dvh; padding: 1.2rem; text-align: center; display: flex; flex-direction: column; gap: 1rem; align-items: center; }
+.rr-phone.rr-phone {
+  color: #f2f6ff;
+  background: repeating-linear-gradient(135deg, #ffffff08 0 2px, transparent 2px 7px), radial-gradient(ellipse at 50% 25%, #2d3f53, #101620 64%);
+}
 .rr-phone .rr-header { width: 100%; }
+.rr-phone .rr-header strong { color: #ffcb88; }
 .rr-phone h2, .rr-phone p { margin: 0; }
 .rr-phone-status { min-height: 3em; display: grid; place-items: center; font-size: 1.2rem; font-weight: 700; }
-.rr-button { width: min(72vw, 300px); aspect-ratio: 1; border-radius: 50%; border: 8px solid #e8d1b3; color: #fff; background: radial-gradient(circle at 50% 25%, #b3473a, #8b3029); box-shadow: 0 8px 0 #652820, inset 0 -8px 18px #24121538; font: inherit; font-size: clamp(1.2rem, 6vw, 2rem); font-weight: 900; cursor: pointer; touch-action: manipulation; }
-.rr-button.signal { background: radial-gradient(circle at 50% 25%, #217950, #145d45); box-shadow: 0 8px 0 #145b41, inset 0 -8px 18px #101e1638; }
+.rr-button { width: min(72vw, 300px); aspect-ratio: 1; border-radius: 50%; border: 8px solid #8794a2; color: #fff; background: radial-gradient(circle at 50% 25%, #546878, #232e39); box-shadow: 0 8px 0 #141a22, inset 0 -8px 18px #121923; font: inherit; font-size: clamp(1.2rem, 6vw, 2rem); font-weight: 900; text-transform: uppercase; letter-spacing: .08em; cursor: pointer; touch-action: manipulation; }
+.rr-button.signal { border-color: #ff9a83; background: radial-gradient(circle at 50% 25%, #ed423c, #9d161e); box-shadow: 0 8px 0 #5f1720, 0 0 2rem #f3323966; }
+.rr-telemetry { display: grid; gap: .35rem; width: min(100%, 19rem); color: #b7c8db; font-variant-numeric: tabular-nums; }
+.rr-telemetry progress { width: 100%; accent-color: #ff7163; }
 .rr-button:disabled { opacity: .45; cursor: not-allowed; }
 .rr-button:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 3px 0 #273a35; }
-.rr-help { color: var(--muted); max-width: 32rem; font-size: .9rem; }
+.rr-help { color: #bfcbdb; max-width: 32rem; font-size: .9rem; }
 .rr-scene-road { position: absolute; inset: 50% -12% -25%; overflow: hidden; transform: perspective(105px) rotateX(23deg) rotateZ(-5deg); background: var(--grain), linear-gradient(#4b4b50, #1d232b 66%); border-block: 4px solid #eedcaa85; }
 .rr-scene-lines { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #f8deb4a6 0 28px, transparent 28px 57px) left 48% / 100% 3px no-repeat; animation: rr-road-slide .65s linear infinite; }
 .rr-scene-car { position: absolute; width: 26%; height: 50%; left: 22%; top: 40%; }

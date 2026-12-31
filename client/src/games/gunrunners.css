@@ -69,10 +69,17 @@
 .gr-phone-result { margin: auto; text-align: center; }
 .gr-phone-result h1 { color: var(--accent); }
 @media (orientation: landscape) and (max-height: 500px) {
-  .gr-driving { align-items: end; padding-bottom: .2rem; }
-  .gr-steering { grid-template-columns: 1fr 1fr; align-items: end; }
-  .gr-control, .gr-drift { min-height: 2.5rem; }
-  .gr-gas, .gr-brake { min-height: 5rem; }
-  .gr-phone-status { padding: .3rem 0; }
+  .gr-controller { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr) minmax(0, 1.15fr); grid-template-rows: auto 1fr; gap: .6rem; align-items: center; padding: .65rem max(.7rem, env(safe-area-inset-right)); }
+  .gr-controller-header, .gr-phone-result { grid-column: 1 / -1; }
+  .gr-driving { display: contents; }
+  .gr-steering { grid-area: 2 / 1; width: auto; justify-items: center; gap: .4rem; }
+  .gr-cockpit { grid-area: 2 / 2; min-width: 0; }
+  .gr-pedals { grid-area: 2 / 3; width: auto; align-items: center; }
+  .gr-control, .gr-drift { min-height: 2.75rem; }
+  .gr-drift { width: min(100%, 8rem); }
+  .gr-gas, .gr-brake { min-height: clamp(5rem, 42dvh, 10rem); }
+  .gr-phone-status { padding: .35rem; }
+  .gr-phone-actions { display: grid; gap: .4rem; }
+  .gr-phone-actions button { min-width: 0; padding: .45rem .25rem; }
   .gr-phone-hint { display: none; }
 }

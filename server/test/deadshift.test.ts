@@ -33,9 +33,11 @@ test('purchases validate ownership, costs, and map sections', () => {
   const game = new DeadShift(['p1', 'p2'], 'Test', () => {});
   assert.equal(game.act('p1', { type: 'buy-weapon', weapon: 'shotgun' }), 'Not enough money.');
   assert.equal(game.act('p1', { type: 'equip', weapon: 'shotgun' }), 'You do not own this weapon.');
-  assert.equal(game.act('p1', { type: 'open', sectionId: 'depot' }), 'Not enough money.');
+  assert.equal(game.act('p1', { type: 'open', sectionId: 'depot' }), 'Move closer to the gate.');
   assert.equal(game.act('p1', { type: 'open', sectionId: 'yard' }), 'Section cannot be opened.');
   const players = Reflect.get(game, 'players');
+  players[0].x = 44;
+  assert.equal(game.act('p1', { type: 'open', sectionId: 'depot' }), 'Not enough money.');
   players[0].money = 3000;
   assert.equal(game.act('p1', { type: 'open', sectionId: 'depot' }), null);
   assert.ok(game.view().openSections.includes('depot'));
@@ -115,6 +117,23 @@ test('fast bullets hit enemies along their path', () => {
   game.advance(100);
   assert.equal(game.view().kills, 1);
   assert.equal(game.view().players[0].money, 270);
+  assert.equal(game.view().impacts[0].kind, 'blood');
+  game.dispose();
+});
+
+test('street cover blocks movement and fast shots, and causes a spark instead of damaging an enemy behind it', () => {
+  const game = new DeadShift(['p1', 'p2'], 'Cover', () => {});
+  Reflect.set(game, 'nextSpawn', Infinity);
+  const players = Reflect.get(game, 'players');
+  players[0].x = 132;
+  players[0].y = 215;
+  game.setInput('p1', { moveX: 1, moveY: 0, aimX: 1, aimY: 0 });
+  Reflect.get(game, 'enemies').push({ id: 100, type: 'walker', x: 310, y: 215, health: 65, maxHealth: 65, nextAttack: 0 });
+  for (let i = 0; i < 4; i++) game.advance(50);
+  const view = game.view();
+  assert.ok(view.players[0].x <= 136);
+  assert.equal(view.enemies[0].health, 65);
+  assert.ok(view.impacts.some(({ kind }) => kind === 'spark'));
   game.dispose();
 });
 

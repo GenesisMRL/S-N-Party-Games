@@ -1,19 +1,19 @@
 import {
-  AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DirectionalLight,
+  AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight,
   DodecahedronGeometry, FogExp2, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera,
-  PlaneGeometry, Scene, SphereGeometry, WebGLRenderer,
+  PlaneGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, WebGLRenderer,
 } from 'three';
 import {
   GUNRUNNERS_LAP_LENGTH, GUNRUNNERS_ROAD_HALF_WIDTH, gunrunnersTrackBend, gunrunnersTrackTurn,
-  type GunrunnersView, type Player, type RoomTheme,
+  type GunrunnersHazard, type GunrunnersView, type Player, type RoomTheme,
 } from '@sn-party-games/shared';
 import { characterLook } from './Character';
 
 const scale = .05;
 const halfRoad = GUNRUNNERS_ROAD_HALF_WIDTH * scale;
-const roadStep = 45;
-const segments = 42;
-const bend = (distance: number) => gunrunnersTrackBend(distance) * 19;
+const roadStep = 35;
+const segments = 52;
+const bend = (distance: number) => gunrunnersTrackBend(distance) * 25;
 const relative = (position: number, origin: number) =>
   ((position - origin + GUNRUNNERS_LAP_LENGTH / 2) % GUNRUNNERS_LAP_LENGTH + GUNRUNNERS_LAP_LENGTH) %
     GUNRUNNERS_LAP_LENGTH - GUNRUNNERS_LAP_LENGTH / 2;
@@ -52,7 +52,7 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
   const box = geometry(new BoxGeometry());
   const rock = geometry(new DodecahedronGeometry(1));
   const tire = geometry(new CylinderGeometry(1, 1, 1, 12).rotateZ(Math.PI / 2));
-  const sphere = geometry(new SphereGeometry(1, 10, 7));
+  const sphere = geometry(new SphereGeometry(1, 14, 9));
   const plane = geometry(new PlaneGeometry().rotateX(-Math.PI / 2));
   function mesh(parent: Scene | Group, shape: BufferGeometry, surface: MeshStandardMaterial | MeshBasicMaterial,
     x: number, y: number, z: number, width: number, height: number, depth: number) {
@@ -83,7 +83,7 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
   for (let i = 1; i < normals.length; i += 3) normals[i] = 1;
   strip.setAttribute('normal', new BufferAttribute(normals, 3));
   mesh(scene, strip, asphalt, 0, .005, 0, 1, 1, 1).frustumCulled = false;
-  const roadColors = ['#494245', '#4b4445', '#896652', '#b09979'].map((value) => new Color(value));
+  const roadColors = ['#403d3e', '#423f40', '#794439', '#c4aa8c'].map((value) => new Color(value));
   const dashPaint = material('#aa8e65');
   const lines = Array.from({ length: 28 }, () => mesh(scene, box, dashPaint, 0, .013, 0, .10, .018, 2));
   const gantry = new Group();
@@ -100,13 +100,29 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
   const ochre = material('#a06448');
   const shale = material('#64484a');
   const rust = material('#854231', .26);
+  const mesa = geometry(new CylinderGeometry(.66, 1, 1, 8));
+  const ranks = Array.from({ length: 8 }, (_, i) => {
+    const badge = document.createElement('canvas');
+    badge.width = 128; badge.height = 64;
+    const ctx = badge.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#181821'; ctx.fillRect(12, 8, 104, 48);
+      ctx.strokeStyle = '#f6c176'; ctx.lineWidth = 3; ctx.strokeRect(12, 8, 104, 48);
+      ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff4d6';
+      ctx.fillText(`P${i + 1}`, 64, 44);
+    }
+    const texture = new CanvasTexture(badge);
+    texture.colorSpace = SRGBColorSpace;
+    return new SpriteMaterial({ map: texture, depthWrite: false });
+  });
   const cliffs = Array.from({ length: 28 }, (_, index) => {
     const prop = new Group();
     const tall = index % 4 === 1;
     for (let i = 0; i < 3; i++) {
-      const boulder = mesh(prop, rock, i === 1 ? shale : ochre, (i - 1) * 1.05, tall ? 1.8 + i : .28, 0,
-        1.3 + i * .2, tall ? 2.5 + i * .7 : .7 + i * .25, 1.5);
-      boulder.rotation.set(i * .49, index * .64, i * .28);
+      const boulder = mesh(prop, tall ? mesa : rock, i === 1 ? shale : ochre, tall ? .15 * i : (i - 1) * 1.05,
+        tall ? 1.2 + i * 1.85 : .28, 0, tall ? 3.8 - i * .55 : 1.3 + i * .2,
+        tall ? 2.7 - i * .2 : .7 + i * .25, tall ? 3 - i * .4 : 1.5);
+      boulder.rotation.set(tall ? 0 : i * .49, index * .64, tall ? 0 : i * .28);
     }
     if (index % 5 === 0) {
       mesh(prop, box, rust, 0, 2.1, 0, 3, 1.45, .22);
@@ -126,7 +142,7 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
     const chassis = new Group();
     group.add(chassis);
     mesh(chassis, box, steel, 0, .46, 0, 1.62, .40, 2.64);
-    mesh(chassis, box, body, 0, .71, -.69, 1.46, .32, 1.35).rotation.x = -.10;
+    mesh(chassis, sphere, body, 0, .68, -.61, .83, .25, .79).rotation.x = -.10;
     mesh(chassis, box, glass, 0, .99, -.09, 1.08, .50, .81).rotation.x = -.18;
     mesh(chassis, box, body, 0, 1.25, -.04, 1.18, .15, .95);
     mesh(chassis, sphere, alloy, 0, .91, .50, .51, .29, .45);
@@ -134,30 +150,40 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
     for (const side of [-1, 1]) {
       mesh(chassis, box, body, side * .77, .70, .29, .29, .42, 1.61);
       mesh(chassis, box, rear, side * .60, .65, 1.35, .30, .11, .10);
+      mesh(chassis, sphere, alloy, side * .56, .64, -1.32, .16, .10, .12);
       mesh(chassis, box, alloy, side * .44, .68, 1.28, .12, .13, .52);
       mesh(chassis, box, steel, side * .55, 1.05, .50, .115, .65, .115).rotation.z = side * -.16;
     }
-    const wheels: Group[] = [];
+    const wheels: { pivot: Group; wheel: Group; front: boolean }[] = [];
     for (const x of [-1, 1]) for (const z of [-.88, .91]) {
-      const wheel = new Group();
-      wheel.position.set(x, .44, z);
+      const pivot = new Group(), wheel = new Group();
+      pivot.position.set(x, .44, z);
       mesh(wheel, tire, rubber, 0, 0, 0, .40, .44, .44);
       mesh(wheel, tire, alloy, x * .20, 0, 0, .045, .24, .24);
       mesh(wheel, tire, steel, x * .23, 0, 0, .035, .12, .12);
-      group.add(wheel);
-      wheels.push(wheel);
+      for (let i = 0; i < 6; i++) {
+        const spoke = i * Math.PI / 3;
+        mesh(wheel, box, steel, x * .225, Math.cos(spoke) * .17, Math.sin(spoke) * .17, .044, .11, .045).rotation.x = spoke;
+      }
+      pivot.add(wheel);
+      group.add(pivot);
+      wheels.push({ pivot, wheel, front: z < 0 });
     }
     const shield = mesh(group, sphere, glow('#78dfff', .24), 0, .8, 0, 1.45, 1.17, 1.75);
     const flames = [-1, 1].map((side) => mesh(chassis, rock, glow('#ffc063'), side * .44, .68, 1.65, .12, .12, .60));
     const dust = Array.from({ length: 6 }, () => mesh(group, rock, glow('#bb8e6e', .32), 0, 0, 0, 1, 1, 1));
+    const rank = new Sprite(ranks[0]);
+    rank.position.set(0, 1.92, 0);
+    rank.scale.set(.93, .465, 1);
+    group.add(rank);
     scene.add(group);
-    return { group, chassis, wheels, shield, flames, dust, body };
+    return { group, chassis, wheels, shield, flames, dust, body, rank };
   }
   const cars = Array.from({ length: 8 }, buggy);
   const pickupBody = material('#ba782e', .28);
   const signal = glow('#ffe4a0');
   const oil = material('#232833', .47, .24);
-  function marker(type: 'pickup' | 'slick' | 'wreck' | 'rocket') {
+  function marker(type: GunrunnersHazard | 'pickup' | 'rocket') {
     const group = new Group();
     if (type === 'pickup') {
       mesh(group, box, pickupBody, 0, 0, 0, 1.14, 1, 1.14);
@@ -169,6 +195,15 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
       mesh(group, box, rust, 0, .44, 0, 2.48, .66, 1.62).rotation.y = .34;
       mesh(group, box, steel, 0, .86, -.15, 1.36, .44, .92).rotation.z = -.32;
       for (const x of [-1.09, 1.09]) mesh(group, tire, rubber, x, .36, .49, .31, .36, .36);
+    } else if (type === 'barricade') {
+      mesh(group, box, rust, 0, .35, 0, 2.5, .70, .8);
+      for (const x of [-.85, -.3, .25, .8]) mesh(group, box, alloy, x, .38, .42, .17, .57, .025).rotation.z = -.45;
+    } else if (type === 'tires') {
+      for (let i = 0; i < 5; i++) mesh(group, tire, rubber, (i % 3 - 1) * .60, .16 + Math.floor(i / 3) * .27,
+        i % 2 * .31, .24, .38, .38).rotation.z = Math.PI / 2;
+    } else if (type === 'gravel') {
+      for (let i = 0; i < 11; i++) mesh(group, rock, i % 2 ? shale : alloy, (i % 5 - 2) * .49, .06,
+        (i % 3 - 1) * .48, .25, .07, .19);
     } else {
       mesh(group, rock, alloy, 0, 0, 0, .18, .18, .68);
       mesh(group, rock, rear, 0, 0, .76, .13, .13, .48);
@@ -177,8 +212,7 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
     return group;
   }
   const pickups: Group[] = [];
-  const wrecks: Group[] = [];
-  const slicks: Group[] = [];
+  const obstacles: Record<GunrunnersHazard, Group[]> = { wreck: [], slick: [], barricade: [], tires: [], gravel: [] };
   const rockets: Group[] = [];
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let latest: { view: GunrunnersView; players: Player[]; theme: RoomTheme } | undefined;
@@ -211,8 +245,8 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
     const time = view.raceMs / 1000;
     const reduced = motion.matches;
     const pickupEntries = view.pickups.filter((pickup) => pickup.available);
-    const wreckEntries = view.hazards.filter((item) => item.type === 'wreck');
-    const slickEntries = view.hazards.filter((item) => item.type === 'slick');
+    const obstacleTypes = Object.keys(obstacles) as GunrunnersHazard[];
+    const obstacleEntries = obstacleTypes.map((type) => view.hazards.filter((item) => item.type === type));
     for (const slot of slots) {
       const driver = view.racers.find((entry) => entry.id === slot.dataset.driver);
       if (!driver) continue;
@@ -257,7 +291,7 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
           0, -(at - origin) * scale);
         prop.rotation.y = i * .7;
       });
-      function place(pool: Group[], entries: { lane: number; distance: number }[], type: 'pickup' | 'wreck' | 'slick' | 'rocket') {
+      function place(pool: Group[], entries: { lane: number; distance: number }[], type: GunrunnersHazard | 'pickup' | 'rocket') {
         while (pool.length < entries.length) pool.push(marker(type));
         pool.forEach((prop, i) => {
           const entry = entries[i];
@@ -272,8 +306,7 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
         });
       }
       place(pickups, pickupEntries, 'pickup');
-      place(wrecks, wreckEntries, 'wreck');
-      place(slicks, slickEntries, 'slick');
+      obstacleTypes.forEach((type, i) => place(obstacles[type], obstacleEntries[i], type));
       place(rockets, view.rockets, 'rocket');
       cars.forEach((car, index) => {
         const racer = view.racers[index];
@@ -283,11 +316,16 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
         const offRoad = Math.abs(racer.lane) > GUNRUNNERS_ROAD_HALF_WIDTH;
         car.group.visible = distance > -95 && distance < 1450;
         car.group.position.set(bend(origin + distance) - center + racer.lane * scale, 0, -distance * scale);
-        car.group.rotation.y = -gunrunnersTrackTurn(racer.distance) * .58
-          + (!reduced && racer.spinning ? time * 10 : racer.drifting ? .29 : 0);
-        car.chassis.position.y = reduced ? 0 : Math.sin(racer.distance * .18) * (offRoad ? .055 : .022);
-        car.chassis.rotation.z = racer.drifting ? -.09 : 0;
-        car.wheels.forEach((wheel) => { wheel.rotation.x = reduced ? 0 : -racer.distance * scale / .44; });
+        const steering = Math.max(-.55, Math.min(.55, racer.lateralSpeed / 125));
+        const heading = Math.atan2(bend(racer.distance + 18) - bend(racer.distance), 18 * scale);
+        car.group.rotation.y = -heading - steering * (racer.drifting ? 1.05 : .55) + (!reduced && racer.spinning ? time * 10 : 0);
+        car.chassis.position.y = reduced ? 0 : Math.sin(racer.distance * .19) * (offRoad ? .068 : .018);
+        car.chassis.rotation.z = reduced ? 0 : -steering * (racer.drifting ? .26 : .13);
+        car.wheels.forEach(({ pivot, wheel, front }) => {
+          pivot.rotation.y = front ? -steering * .72 : 0;
+          wheel.rotation.x = reduced ? 0 : -racer.distance * scale / .44;
+        });
+        car.rank.material = ranks[racer.position - 1];
         car.body.color.set(characterLook(players.find((player) => player.id === racer.id)?.character).outfit);
         car.shield.visible = racer.shielded;
         car.flames.forEach((flame, i) => {
@@ -346,6 +384,7 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
       canvas.removeEventListener('webglcontextrestored', restore);
       geometries.forEach((value) => value.dispose());
       materials.forEach((value) => value.dispose());
+      ranks.forEach((material) => { material.map?.dispose(); material.dispose(); });
       renderer.dispose();
     },
   };

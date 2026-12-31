@@ -15,6 +15,7 @@ const WEAPONS: Record<TowerWeapon, { radius: number; damage: number }> = {
 };
 
 interface Fighter extends TowerPlayer {
+  lastAim: Pick<TowerInput, 'angle' | 'power'>;
   vx: number;
   vy: number;
   lastMove: number;
@@ -48,11 +49,19 @@ export class TowerBlasters {
     const phase = random() * Math.PI * 2;
     const relief = 7 + random() * 7;
     const frequency = .04 + random() * .025;
+    const towerCenters = [Math.round(TOWER_WIDTH * (.24 + random() * .12)), Math.round(TOWER_WIDTH * (.66 + random() * .12))];
     const heights: number[] = [];
     for (let x = 0; x < TOWER_WIDTH; x++) {
       const desired = Math.round(41 + Math.sin(x * frequency + phase) * relief + Math.sin(x * .13 - phase) * 4);
       const previous = heights[x - 1] ?? desired;
       heights.push(Math.max(previous - 1, Math.min(previous + 1, desired)));
+    }
+    for (const center of towerCenters) {
+      const top = heights[center] - 13;
+      for (let x = center - 7; x <= center + 7; x++) {
+        const distance = Math.abs(x - center);
+        heights[x] = Math.min(heights[x], top + Math.max(0, distance - 3) * 2 - (distance === 3 ? 2 : 0));
+      }
     }
     const spawnXs = players.map((_, index) => Math.round(4 + index * (TOWER_WIDTH - 9) / (players.length - 1)));
     for (const x of spawnXs) {
@@ -62,14 +71,25 @@ export class TowerBlasters {
     for (let x = 0; x < TOWER_WIDTH; x++) {
       for (let y = heights[x]; y < TOWER_HEIGHT; y++) this.terrain[y * TOWER_WIDTH + x] = 1;
     }
+    for (const center of towerCenters) {
+      const floor = Math.min(TOWER_HEIGHT - 3, Math.max(heights[center - 13], heights[center + 13]) + 3);
+      for (let x = center - 15; x <= center + 15; x++) {
+        const flank = Math.abs(x - center);
+        const arch = floor - Math.round(8 + 4 * (1 - flank / 15));
+        const ceiling = flank >= 12 ? Math.min(arch, heights[x]) : arch;
+        for (let y = ceiling; y < floor; y++) this.terrain[y * TOWER_WIDTH + x] = 0;
+      }
+    }
     this.players = players.map((player, index) => {
       const team = setup.teamCount ? setup.teams[player.id] : null;
       const key = team === null ? player.id : `team:${team}`;
       if (!this.wallets.has(key)) this.wallets.set(key, 30);
+      let ground = heights[spawnXs[index]];
+      while (ground < TOWER_HEIGHT - 1 && !this.terrain[ground * TOWER_WIDTH + spawnXs[index]]) ground++;
       return {
-        ...player, team, x: (spawnXs[index] + .5) * TOWER_CELL, y: heights[spawnXs[index]] * TOWER_CELL - RADIUS,
+        ...player, team, x: (spawnXs[index] + .5) * TOWER_CELL, y: ground * TOWER_CELL - RADIUS,
         health: 100, alive: true, connected: true, coins: 30, shield: false, inventory: { grenade: 0, heavy: 0 },
-        vx: 0, vy: 0, lastMove: -INPUT_TIMEOUT, move: 0, fallStart: 0,
+        vx: 0, vy: 0, lastMove: -INPUT_TIMEOUT, move: 0, fallStart: 0, lastAim: { angle: 45, power: 70 },
       };
     });
     const queues = setup.teamCount
@@ -117,6 +137,7 @@ export class TowerBlasters {
     player.move = Math.max(-1, Math.min(1, input.move));
     player.lastMove = this.time;
     this.aim = { move: player.move, angle: Math.max(0, Math.min(180, input.angle)), power: Math.max(25, Math.min(100, input.power)), weapon: input.weapon };
+    player.lastAim = { angle: this.aim.angle, power: this.aim.power };
   }
 
   fire(id: string, input: TowerInput): string | null {
@@ -129,6 +150,7 @@ export class TowerBlasters {
     const angle = Math.max(0, Math.min(180, input.angle)) * Math.PI / 180;
     const speed = towerShotSpeed(input.power);
     this.aim = { move: 0, angle: Math.max(0, Math.min(180, input.angle)), power: Math.max(25, Math.min(100, input.power)), weapon };
+    player.lastAim = { angle: this.aim.angle, power: this.aim.power };
     this.projectile = {
       x: player.x + Math.cos(angle) * 18, y: player.y - Math.sin(angle) * 18,
       vx: Math.cos(angle) * speed, vy: -Math.sin(angle) * speed, weapon, owner: id, age: 0,
@@ -390,6 +412,6 @@ export class TowerBlasters {
     this.stage = 'turn';
     this.remainingMs = TOWER_TURN_MS;
     this.damageOwner = null;
-    this.aim = { move: 0, angle: 45, power: 70, weapon: 'launcher' };
+    this.aim = { move: 0, ...this.active()!.lastAim, weapon: 'launcher' };
   }
 }

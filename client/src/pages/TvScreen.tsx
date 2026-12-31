@@ -25,6 +25,7 @@ import { GunrunnersTv } from '../games/GunrunnersTv';
 import { TowerBlastersTv } from '../games/TowerBlastersTv';
 import { PauseContext } from '../games/useCountdown';
 import { ReactionRaceTv } from '../games/ReactionRace';
+import { GameAudio } from '../games/GameAudio';
 
 const DeadshiftTv = lazy(() => import('../games/DeadshiftTv').then((module) => ({ default: module.DeadshiftTv })));
 const HubBackdrop = lazy(() => import('./HubBackdrop'));
@@ -202,8 +203,22 @@ export function TvScreen() {
   }
 
   if (room.phase === 'playing') {
+    const audio = room.reactionRace ? {
+      game: 'race' as const, cue: `${room.reactionRace.stage === 'signal' ? 'go' : room.reactionRace.stage}:${room.reactionRace.round}`,
+    } : room.game ? {
+      game: 'trivia' as const, cue: `${room.game.stage}:${room.game.act}:${room.game.round}:${room.game.questionNumber}`,
+    } : room.tower ? {
+      game: 'tower' as const, cue: `${room.tower.explosion ? 'hit' : room.tower.projectile ? 'shot' : room.tower.stage}:${room.tower.activeId}`,
+    } : room.gunrunners ? {
+      game: 'gunrunners' as const, cue: `${room.gunrunners.stage === 'racing' ? 'go:' : ''}${room.gunrunners.stage}:${Math.ceil(room.gunrunners.countdownMs / 1000)}`,
+      actionCount: room.gunrunners.collisionCount,
+    } : room.deadshift ? {
+      game: 'deadshift' as const, cue: room.deadshift.explosions.length ? `hit:${room.deadshift.explosions.at(-1)?.id}` :
+        `${room.deadshift.stage}:${room.deadshift.round}:${room.deadshift.kills}`,
+      actionCount: room.deadshift.shotCount,
+    } : null;
     return (
-      <main className={room.gunrunners ? 'tv tv-playing gr-tv-shell' : 'tv tv-playing'}>
+      <main className={`tv tv-playing${room.gunrunners ? ' gr-tv-shell' : ''}${room.game ? ' trivia-tv-shell' : ''}`}>
         {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
         <PauseContext.Provider value={room.paused}>
         {room.paranormal ? (
@@ -235,6 +250,7 @@ export function TvScreen() {
             {t(lang, gameFinished ? 'returnToLobby' : 'backToLobby')}
           </button>
           <RoomThemeButton room={room} connected={connected} />
+          {audio && <GameAudio key={audio.game} {...audio} paused={room.paused} language={lang} />}
         </div>
         {remoteCode}
       </main>

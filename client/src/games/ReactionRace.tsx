@@ -116,10 +116,13 @@ export function ReactionRaceTv({ view, players, language: lang, paused }: { view
     : view.stage === 'result' ? t(lang, 'rrNext') : t(lang, scenario.waiting);
   return <div className={`rr-tv ${paused ? 'rr-paused' : ''}`}>
     <header className="rr-header"><strong>REACTION RACE</strong><span>{t(lang, 'rrRound', { round: view.round })} · {t(lang, scenario.title)}</span></header>
-    <section className={`rr-banner ${view.stage === 'signal' ? 'signal' : ''}`} aria-live="polite">
-      <Scene shot={{ round: view.round, scenario: view.scenario, stage: view.stage, paused }} />
+    <section className="rr-banner" aria-live="polite">
       <h1>{heading}</h1>
     </section>
+    {(view.stage === 'waiting' || view.stage === 'signal') && <section className={`rr-cue-overlay${view.stage === 'signal' ? ' signal' : ''}`} aria-label={t(lang, scenario.title)}>
+      <Scene shot={{ round: view.round, scenario: view.scenario, stage: view.stage, paused }} />
+      <div className="rr-cue-caption"><span>{t(lang, scenario.title)}</span><strong>{heading}</strong></div>
+    </section>}
     <div className="rr-track" data-large-roster={view.racers.length > 10}>
       {view.racers.map((racer) => {
         const progress = racer.distance / REACTION_RACE_DISTANCE * 100;
@@ -167,13 +170,16 @@ export function ReactionRaceController({ view, playerId, language: lang, connect
 
   return <div className="rr-phone">
     <header className="rr-header"><strong>REACTION RACE</strong><span>{t(lang, 'rrRound', { round: view.round })}</span></header>
-    {view.stage !== 'finished' && <button type="button" className="rr-button signal" disabled={!canPress} onClick={press}>
+    {view.stage !== 'finished' && <button type="button" className={`rr-button${view.stage === 'signal' ? ' signal' : ''}`} disabled={!canPress} onClick={press}>
       {t(lang, 'rrReactButton')}
     </button>}
     {view.stage === 'finished' && <h2>{t(lang, 'rrFinished')}</h2>}
     <h2>{t(lang, scenario.title)}</h2>
     <p className="rr-phone-status" aria-live="polite">{status}</p>
-    <p>{t(lang, 'rrDistance', { distance: racer.distance, total: REACTION_RACE_DISTANCE })}</p>
+    <div className="rr-telemetry">
+      <p>{t(lang, 'rrDistance', { distance: racer.distance, total: REACTION_RACE_DISTANCE })}</p>
+      <progress value={racer.distance} max={REACTION_RACE_DISTANCE} aria-label={t(lang, 'rrDistance', { distance: racer.distance, total: REACTION_RACE_DISTANCE })} />
+    </div>
     {error && <p className="error" role="alert">{error}</p>}
     <p className="rr-help">{t(lang, 'rrInstructions')}</p>
   </div>;

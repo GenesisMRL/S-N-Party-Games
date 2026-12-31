@@ -32,7 +32,6 @@ class Arena {
   private resources: (THREE.BufferGeometry | THREE.Material | THREE.Texture)[] = [];
   private labels = new Map<string, { sprite: THREE.Sprite; text: string; texture: THREE.CanvasTexture }>();
   private characterMaterials = new Map<number, { outfit: THREE.Material; trim: THREE.Material; skin: THREE.Material }>();
-  private lastBullets = new Map<number, { x: number; y: number }>();
   private lastActors = new Map<string | number, { x: number; y: number; stride: number }>();
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private dynamicMeshes: THREE.Mesh[] = [];
@@ -48,12 +47,13 @@ class Arena {
   private keyLight = new THREE.DirectionalLight('#c3d6c6', 2);
   private fog = new THREE.FogExp2('#101817', 0.00016);
   private box = this.geometry(new THREE.BoxGeometry(1, 1, 1));
-  private sphere = this.geometry(new THREE.SphereGeometry(1, 10, 8));
+  private sphere = this.geometry(new THREE.SphereGeometry(1, 14, 10));
   private cylinder = this.geometry(new THREE.CylinderGeometry(1, 1, 1, 10));
-  private armorShape = this.geometry(new THREE.DodecahedronGeometry(1));
+  private armorShape = this.geometry(new THREE.IcosahedronGeometry(1, 2));
+  private limb = this.geometry(new THREE.CapsuleGeometry(.5, 1, 4, 8));
   private shockwave = this.geometry(new THREE.RingGeometry(.88, 1, 36).rotateX(-Math.PI / 2));
   private lightPool = this.geometry(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
-  private dressDistrict = createDistrict(this.box, (color, emissive) => this.material(color, emissive));
+  private dressDistrict = createDistrict(this.box, this.sphere, this.cylinder, (color, emissive) => this.material(color, emissive));
   private materials = {
     asphalt: this.material('#333730'),
     road: this.material('#252a28'),
@@ -269,7 +269,7 @@ class Arena {
         figure.position.y = 14;
       }
       for (const side of [-1, 1]) {
-        this.mesh(figure, this.box, this.materials.dark, stride * side * 6, 12, side * 8, 9, 23, 8).rotation.z = stride * side * .43;
+        this.mesh(figure, this.limb, this.materials.dark, stride * side * 6, 12, side * 8, 9, 12, 8).rotation.z = stride * side * .43;
         this.mesh(figure, this.box, this.materials.armor, 4 + stride * side * 8, 4, side * 8, 13, 7, 9);
         this.mesh(figure, this.armorShape, body, 4, 36, side * 13, 8, 8, 8);
         this.mesh(figure, this.box, kit.trim, 12, 31, side * 12, 16, 6, 7).rotation.y = side * -.40;
@@ -323,10 +323,10 @@ class Arena {
         size * .62, size * .72, size * (brute ? .92 : .57)).rotation.z = runner ? -.55 : -.12;
       this.mesh(figure, this.sphere, this.materials.skin, size * (runner ? .66 : .29), size * 1.91, 0, size * .39, size * .43, size * .40);
       for (const side of [-1, 1]) {
-        this.mesh(figure, this.box, this.materials.dark, size * stride * side * .27, size * .40,
-          size * side * .31, size * .34, size * .88, size * .31).rotation.z = stride * side * (runner ? .94 : .53);
+        this.mesh(figure, this.limb, this.materials.dark, size * stride * side * .27, size * .40,
+          size * side * .31, size * .34, size * .44, size * .31).rotation.z = stride * side * (runner ? .94 : .53);
         const armX = size * (brute ? .28 : runner ? .31 + stride * side * .37 : .56);
-        this.mesh(figure, brute ? this.armorShape : this.box, hide, armX, size * 1.23, side * size * (brute ? .91 : .65),
+        this.mesh(figure, this.armorShape, hide, armX, size * 1.23, side * size * (brute ? .91 : .65),
           size * (brute ? .55 : 1.22), size * (brute ? .76 : .27), size * (brute ? .45 : .27)).rotation.z = brute ? -.27 : stride * side * .37;
         this.mesh(figure, this.box, this.materials.spark, size * (runner ? .98 : .60), size * 1.99, size * side * .15, 2.5, 2.2, 3);
       }
@@ -348,14 +348,24 @@ class Arena {
       this.mesh(base, this.box, this.materials.visor, 2, 29, 0, 7, 2, 4);
     }
     for (const bullet of view.bullets) {
-      const previous = this.lastBullets.get(bullet.id);
-      const dx = previous ? bullet.x - previous.x : 0;
-      const dz = previous ? bullet.y - previous.y : 0;
-      const tracer = this.mesh(this.objects, this.box, this.materials.bullet, bullet.x - dx / 3, 18, bullet.y - dz / 3,
-        Math.max(5, Math.hypot(dx, dz) * .75), 2.4, 2.4);
-      tracer.rotation.y = -Math.atan2(dz, dx);
+      const length = this.reducedMotion.matches ? 14 : 38;
+      this.mesh(this.objects, this.sphere, this.materials.bullet, bullet.x - Math.cos(bullet.angle) * length / 2, 22,
+        bullet.y - Math.sin(bullet.angle) * length / 2, length / 2, .75, .75).rotation.y = -bullet.angle;
     }
-    this.lastBullets = new Map(view.bullets.map((bullet) => [bullet.id, bullet]));
+    for (const impact of view.impacts) {
+      const blood = impact.kind === 'blood';
+      const life = 1 - impact.remainingMs / 450;
+      if (blood) this.mesh(this.objects, this.sphere, this.materials.blood, impact.x, .85, impact.y, 13 * (1 - life * .4), .45, 9);
+      if (this.reducedMotion.matches) continue;
+      for (let i = 0; i < (blood ? 6 : 4); i++) {
+        const angle = impact.id * 2.4 + i * 2.399;
+        const distance = life * (22 + i * 4);
+        const size = Math.max(.18, (blood ? 2.6 : 1.8) * (1 - life));
+        this.mesh(this.objects, this.sphere, blood ? this.materials.blood : this.materials.spark,
+          impact.x + Math.cos(angle) * distance, 5 + Math.sin(life * Math.PI) * (blood ? 21 : 12),
+          impact.y + Math.sin(angle) * distance, size, size, size);
+      }
+    }
     for (const explosion of view.explosions) {
       const life = THREE.MathUtils.clamp(1 - explosion.remainingMs / 400, 0, 1);
       const radius = this.reducedMotion.matches ? 92 : 36 + life * 98;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  DEADSHIFT_COSTS, DEADSHIFT_MAX_UPGRADE, DEADSHIFT_WEAPONS, localizeServerError, t,
+  DEADSHIFT_COSTS, DEADSHIFT_MAX_UPGRADE, DEADSHIFT_WEAPONS, nearDeadshiftGate, localizeServerError, t,
   type DeadshiftAction, type DeadshiftInput, type DeadshiftUpgrade, type DeadshiftView,
   type DeadshiftWeapon, type Language, type TranslationKey,
 } from '@sn-party-games/shared';
@@ -49,6 +49,9 @@ export function DeadshiftController({ playerId, view, language: lang }: { player
   }
   if (!player) return null;
   const disabled = !player.alive || view.stage === 'finished';
+  const gate = view.map.sections.find((section) => !view.openSections.includes(section.id) &&
+    view.map.sections.some((side) => section.neighbors.includes(side.id) && view.openSections.includes(side.id) &&
+      nearDeadshiftGate(player, section, side)));
 
   return (
     <div className="ds-controller">
@@ -90,14 +93,14 @@ export function DeadshiftController({ playerId, view, language: lang }: { player
               {t(lang, upgradeNames[upgrade])} {level}/{DEADSHIFT_MAX_UPGRADE} · {level >= DEADSHIFT_MAX_UPGRADE ? t(lang, 'dsMax') : `$${DEADSHIFT_COSTS.upgrade * (level + 1)}`}
             </button>;
           })}
-          <h3>{t(lang, 'dsSections')}</h3>
-          {view.map.sections.filter((section) => !view.openSections.includes(section.id) && section.neighbors.some((id) => view.openSections.includes(id))).map((section) => (
-            <button key={section.id} disabled={disabled} onClick={() => run({ type: 'open', sectionId: section.id })}>{t(lang, sectionNames[section.id] ?? 'dsMapYard')} · ${section.cost}</button>
-          ))}
         </div>
       ) : !disabled && (
         <>
-          <p className="ds-hint">{t(lang, 'dsInstructions')}</p>
+          <div className="ds-gate">
+            {gate ? <button type="button" className="btn primary" disabled={player.money < gate.cost} onClick={() => run({ type: 'open', sectionId: gate.id })}>
+              {t(lang, 'dsGate', { name: sectionNames[gate.id] ? t(lang, sectionNames[gate.id]) : gate.name, cost: gate.cost })}
+            </button> : <p className="ds-hint">{t(lang, view.openSections.length < view.map.sections.length ? 'dsGateHint' : 'dsInstructions')}</p>}
+          </div>
           <div className="ds-sticks">
             <Thumbstick icon="✥" label={t(lang, 'dsMove')} onChange={(x, y) => { input.current.moveX = x; input.current.moveY = y; }} />
             <Thumbstick icon="⊕" label={t(lang, 'dsAim')} onChange={(x, y) => { input.current.aimX = x; input.current.aimY = y; }} />

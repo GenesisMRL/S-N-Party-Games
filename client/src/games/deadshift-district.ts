@@ -1,9 +1,9 @@
-import { BoxGeometry, Group, InstancedMesh, Matrix4, type Material } from 'three';
+import { BoxGeometry, Group, InstancedMesh, Matrix4, Vector3, type BufferGeometry, type Material } from 'three';
 import type { DeadshiftSection, DeadshiftView } from '@sn-party-games/shared';
 
 type Surface = (color: string, emissive?: string) => Material;
 
-export function createDistrict(box: BoxGeometry, surface: Surface) {
+export function createDistrict(box: BoxGeometry, sphere: BufferGeometry, cylinder: BufferGeometry, surface: Surface) {
   const concrete = surface('#505960');
   const asphalt = surface('#303840');
   const roof = surface('#292d34');
@@ -18,16 +18,22 @@ export function createDistrict(box: BoxGeometry, surface: Surface) {
   const blue = surface('#558caa', '#20547e');
   const faded = surface('#6b6d59');
   const seal = surface('#464b51');
+  const leaves = surface('#3c5240');
+  const lamp = surface('#ffd69a', '#bd7828');
   const cargo = [rust, steel, warning];
   const matrix = new Matrix4();
 
   function build(ground: Group, view: Pick<DeadshiftView, 'map' | 'openSections'>) {
-    const batches = new Map<Material, Matrix4[]>();
-    function block(material: Material, x: number, y: number, z: number, w: number, h: number, d: number) {
-      const instance = matrix.makeScale(w, h, d).setPosition(x, y, z).clone();
-      const batch = batches.get(material);
+    const batches = new Map<BufferGeometry, Map<Material, Matrix4[]>>();
+    const scale = new Vector3();
+    function block(material: Material, x: number, y: number, z: number, w: number, h: number, d: number,
+      shape: BufferGeometry = box, turn = 0) {
+      const instance = matrix.makeRotationZ(turn).scale(scale.set(w, h, d)).setPosition(x, y, z).clone();
+      let shapes = batches.get(shape);
+      if (!shapes) { shapes = new Map(); batches.set(shape, shapes); }
+      const batch = shapes.get(material);
       if (batch) batch.push(instance);
-      else batches.set(material, [instance]);
+      else shapes.set(material, [instance]);
     }
 
     function building(section: DeadshiftSection, x: number, z: number, facing: number, alongX: boolean, index: number) {
@@ -132,8 +138,51 @@ export function createDistrict(box: BoxGeometry, surface: Surface) {
         }
       }
     }
-    for (const [material, transforms] of batches) {
-      const instances = new InstancedMesh(box, material, transforms.length);
+    for (const { type, sectionId, x, y: z, width: w, height: d } of view.map.obstacles ?? []) {
+      if (!view.openSections.includes(sectionId)) continue;
+      if (type === 'building') {
+        block(concrete, x, 26, z, w, 52, d);
+        block(roof, x, 53, z, w + 3, 5, d + 3);
+        block(steel, x - w * .22, 59, z, 27, 9, 22);
+        for (const side of [-1, 1]) for (let i = -2; i <= 2; i++) {
+          block(dark, x + i * w / 6, 27, z + side * (d / 2 + 1), w / 9, 12, 3);
+          if (i % 2 === 0) block(glass, x + i * w / 6, 28, z + side * (d / 2 + 3), w / 12, 7, 1);
+        }
+      } else if (type === 'car') {
+        const horizontal = w > d;
+        const sx = horizontal ? 1 : 0, sz = 1 - sx;
+        block(dark, x, 5, z, w * .95, 8, d * .95);
+        block(rust, x, 10, z, w * .50, 9, d * .50, sphere);
+        block(glass, x, 18, z, w * (horizontal ? .24 : .42), 8, d * (horizontal ? .42 : .24), sphere);
+        block(steel, x, 22, z, w * (horizontal ? .16 : .35), 4, d * (horizontal ? .35 : .16), sphere);
+        for (const a of [-1, 1]) for (const b of [-1, 1]) {
+          block(dark, x + a * w * (horizontal ? .28 : .42), 6, z + b * d * (horizontal ? .42 : .28), 6, 6, 6, sphere);
+          block(a > 0 ? lamp : red, x + sx * a * w * .44 + sz * b * w * .25, 10,
+            z + sz * a * d * .44 + sx * b * d * .25, 3.8, 2.8, 3.8, sphere);
+        }
+      } else if (type === 'lamp' || type === 'signal') {
+        block(concrete, x, 2, z, w, 4, d, cylinder);
+        block(steel, x, 30, z, 2.4, 58, 2.4, cylinder);
+        block(metal, x + 7, 57, z, 15, 2, 2);
+        block(dark, x + 14, 55, z, 7, type === 'lamp' ? 5 : 14, 7);
+        block(type === 'lamp' ? lamp : red, x + 14, 52, z + 4, 3.3, 3.3, 3.3, sphere);
+      } else if (type === 'planter') {
+        block(concrete, x, 3, z, w, 6, d);
+        block(leaves, x, 6, z, w - 9, 2, d - 9);
+        for (const side of [-1, 1]) {
+          block(rust, x + side * w * .23, 16, z, 3, 30, 3, cylinder);
+          block(leaves, x + side * w * .23, 36, z, 23, 18, 19, sphere);
+        }
+      } else if (type === 'bin') {
+        block(metal, x, 9, z, w / 2, 18, d / 2, cylinder);
+        block(steel, x, 19, z, w / 2 + 1, 2, d / 2 + 1, cylinder);
+      } else {
+        block(rust, x, 11, z, w, 22, d);
+        for (const side of [-1, 1]) block(steel, x + side * w * .33, 22, z, 3, 2, d + 1);
+      }
+    }
+    for (const [shape, materials] of batches) for (const [material, transforms] of materials) {
+      const instances = new InstancedMesh(shape, material, transforms.length);
       transforms.forEach((transform, index) => instances.setMatrixAt(index, transform));
       instances.instanceMatrix.needsUpdate = true;
       ground.add(instances);

@@ -84,23 +84,28 @@ export function mountTowerDiorama(canvas: HTMLCanvasElement) {
   }
   const suits = Array.from({ length: 20 }, () => {
     const group = new Group();
+    const legs = new Group();
+    group.add(legs);
     const armor = new MeshStandardMaterial({ roughness: .58 });
     const helmet = new MeshStandardMaterial({ roughness: .5 });
-    for (const side of [-1, 1]) {
-      part(group, box, steel, side * 4.5, -5, .5, 6, 8, 8);
+    const boots = [-1, 1].map((side) => {
       part(group, sphere, armor, side * 6.3, 0, 1.5, 3.8, 4.5, 3);
-    }
-    part(group, box, armor, 0, 1.5, 1, 12, 12, 8);
+      return part(legs, sphere, steel, side * 4.5, -5, 1.5, 3, 4, 4.5);
+    });
+    part(group, sphere, armor, 0, 1.5, 1, 6.5, 6, 4.8);
+    part(group, box, steel, 0, 2, -3, 9.5, 9, 3);
     part(group, box, brass, 0, 2, 5, 6, 4, 1.5);
+    part(group, box, steel, 0, -.5, 5.4, 8, 1.2, 1);
     part(group, sphere, helmet, 0, 9.5, 1.4, 6, 6, 5.2);
     part(group, box, visor, 0, 10, 5.7, 8, 2.8, 2);
     const launcher = new Group();
     part(launcher, cylinder, steel, 8, 0, 7, 3, 3, 15).rotation.y = Math.PI / 2;
     part(launcher, cylinder, brass, 14.5, 0, 7, 3.5, 3.5, 2).rotation.y = Math.PI / 2;
     group.add(launcher);
+    const muzzle = part(launcher, sphere, flame, 17, 0, 7, 3, 2, 2);
     const barrier = part(group, ring, shield, 0, 3, 8, 15, 15, 1);
     scene.add(group);
-    return { group, armor, helmet, launcher, barrier };
+    return { group, armor, helmet, launcher, barrier, boots, muzzle };
   });
   const tokens: Mesh[] = [];
   const shell = part(scene, sphere, flame, 0, 0, 9, 6, 3.1, 3.1);
@@ -114,6 +119,7 @@ export function mountTowerDiorama(canvas: HTMLCanvasElement) {
   let lastBlast: { x: number; y: number; remainingMs: number } | null = null;
   let explosionDuration = 1;
   let latest: Parameters<typeof draw> | undefined;
+  const stride = new Map<string, { x: number; phase: number }>();
   const repaint = () => { if (latest) draw(...latest); };
   const observer = new ResizeObserver(repaint);
   observer.observe(canvas);
@@ -141,16 +147,27 @@ export function mountTowerDiorama(canvas: HTMLCanvasElement) {
         ground.geometry.dispose();
         ground.geometry = buildTerrainRelief(terrain, night);
       }
-      suits.forEach(({ group, armor, helmet, launcher, barrier }, i) => {
+      suits.forEach(({ group, armor, helmet, launcher, barrier, boots, muzzle }, i) => {
         const player = view.players[i];
         group.visible = !!player?.alive;
         if (!player?.alive) return;
         const look = characterLook(players.find((member) => member.id === player.id)?.character);
-        group.position.set(player.x, -player.y, 5);
+        const previous = stride.get(player.id);
+        const distance = previous ? player.x - previous.x : 0;
+        const phase = (previous?.phase ?? 0) + Math.abs(distance) * .19;
+        stride.set(player.id, { x: player.x, phase });
+        const step = motion.matches || Math.abs(distance) < .1 ? 0 : Math.sin(phase);
+        group.position.set(player.x, -player.y + Math.abs(step) * .65, 5);
+        group.rotation.z = -step * Math.sign(distance) * .08;
+        boots.forEach((boot, index) => { boot.position.y = -5 + step * (index ? 1 : -1) * 1.6; });
         armor.color.set(player.team === null ? TOWER_TEAM_COLORS[i % TOWER_TEAM_COLORS.length] : TOWER_TEAM_COLORS[player.team]);
         helmet.color.set(look.trim);
         launcher.rotation.z = player.id === view.activeId ? view.aim.angle * Math.PI / 180 : .64;
         launcher.scale.x = view.aim.weapon === 'heavy' && player.id === view.activeId ? 1.2 : 1;
+        muzzle.visible = !motion.matches && player.id === view.activeId && !!view.projectile &&
+          Math.hypot(view.projectile.x - player.x, view.projectile.y - player.y) < 70;
+        launcher.position.x = muzzle.visible ? -Math.cos(launcher.rotation.z) * 2 : 0;
+        launcher.position.y = muzzle.visible ? -Math.sin(launcher.rotation.z) * 2 : 0;
         barrier.visible = player.shield;
       });
       while (tokens.length < view.coins.length) tokens.push(part(scene, cylinder, gold, 0, 0, 5, 4.8, 4.8, 2.4));

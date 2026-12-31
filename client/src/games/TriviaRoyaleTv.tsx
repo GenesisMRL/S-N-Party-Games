@@ -110,8 +110,8 @@ export function TriviaRoyaleTv({ view, players, language: lang, canContinue, the
 
       {(view.stage === 'question' || view.stage === 'reveal') && view.question && (
         <>
-          <h2 className="trivia-question">{view.question.text}</h2>
-          <ul className="choices">
+          <h2 key={`question:${view.act}:${view.round}:${view.questionNumber}`} className="trivia-question">{view.question.text}</h2>
+          <ul key={`choices:${view.act}:${view.round}:${view.questionNumber}`} className="choices trivia-question-choices">
             {view.question.choices.map((choice, index) => {
               const isCorrect = view.reveal?.correctIndex === index;
               const count = view.reveal?.choiceCounts[index];
@@ -147,8 +147,19 @@ export function TriviaRoyaleTv({ view, players, language: lang, canContinue, the
       {view.act === 3 && view.stage !== 'rules' && view.stage !== 'theme-vote' && view.stage !== 'bet' && (
         <Towers view={view} nameOf={nameOf} players={players} lang={lang} />
       )}
-      {view.act !== 3 && view.stage === 'reveal' && view.reveal && (
-        <Deltas key={`${view.act}:${view.round}:${view.questionNumber}`} view={view} nameOf={nameOf} ranked={ranked} lang={lang} />
+      {view.stage === 'reveal' && view.reveal && view.question && (
+        <aside className="trivia-result-overlay" aria-live="polite" key={`${view.act}:${view.round}:${view.questionNumber}`}>
+          <div className="trivia-result-card">
+            <p>{t(lang, 'correctNote')}</p>
+            <h2>{view.question.choices[view.reveal.correctIndex]}</h2>
+            {view.reveal.firstCorrectId ? <div className="trivia-fastest">
+              <span>{t(lang, 'triviaFastestCorrect')}</span>
+              <strong className="character-name"><Character player={players.find(({ id }) => id === view.reveal?.firstCorrectId)} />
+                {nameOf(view.reveal.firstCorrectId)}</strong>
+            </div> : <p>{t(lang, 'triviaNoCorrect')}</p>}
+            <Deltas view={view} nameOf={nameOf} ranked={ranked} lang={lang} />
+          </div>
+        </aside>
       )}
     </div>
   );

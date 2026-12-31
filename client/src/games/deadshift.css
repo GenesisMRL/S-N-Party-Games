@@ -90,3 +90,5 @@
   .ds-hint { margin: .25rem; }
   .ds-sticks { padding-bottom: .35rem; }
 }
+.ds-gate { display: grid; justify-items: center; min-height: 2rem; }
+.ds-gate .btn { padding: .35rem .7rem; }

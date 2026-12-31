@@ -1,6 +1,6 @@
 import {
   GUNRUNNERS_LAPS, GUNRUNNERS_LAP_LENGTH, GUNRUNNERS_ROAD_HALF_WIDTH, gunrunnersTrackTurn,
-  type GunrunnersInput, type GunrunnersItem, type GunrunnersRacer, type GunrunnersView, type Player,
+  type GunrunnersHazard, type GunrunnersInput, type GunrunnersItem, type GunrunnersRacer, type GunrunnersView, type Player,
 } from '../shared.js';
 
 const COUNTDOWN_MS = 3000;
@@ -17,10 +17,11 @@ interface Racer extends GunrunnersRacer {
   shieldUntil: number;
   spinUntil: number;
   invulnerableUntil: number;
+  roughUntil: number;
 }
 
 interface Pickup { id: number; distance: number; lane: number; availableAt: number }
-interface Hazard { id: number; distance: number; lane: number; type: 'wreck' | 'slick'; owner: string | null; expires: number }
+interface Hazard { id: number; distance: number; lane: number; type: GunrunnersHazard; owner: string | null; expires: number }
 interface Rocket { id: number; distance: number; lane: number; owner: string; expires: number }
 
 function trackPosition(distance: number): number {
@@ -37,11 +38,15 @@ export class Gunrunners {
   private readonly pickups: Pickup[];
   private readonly hazards: Hazard[] = [
     { id: 1, distance: 940, lane: -65, type: 'wreck', owner: null, expires: Infinity },
-    { id: 2, distance: 2150, lane: 60, type: 'wreck', owner: null, expires: Infinity },
-    { id: 3, distance: 3100, lane: 0, type: 'wreck', owner: null, expires: Infinity },
+    { id: 2, distance: 1710, lane: 62, type: 'tires', owner: null, expires: Infinity },
+    { id: 3, distance: 2590, lane: -52, type: 'gravel', owner: null, expires: Infinity },
+    { id: 4, distance: 3100, lane: 0, type: 'barricade', owner: null, expires: Infinity },
+    { id: 5, distance: 4140, lane: 63, type: 'wreck', owner: null, expires: Infinity },
+    { id: 6, distance: 4550, lane: -58, type: 'gravel', owner: null, expires: Infinity },
   ];
   private readonly rockets: Rocket[] = [];
   private readonly collisionTimes = new Map<string, number>();
+  private collisionCount = 0;
   private stage: GunrunnersView['stage'] = 'countdown';
   private time = 0;
   private raceStartedAt = COUNTDOWN_MS;
@@ -54,12 +59,12 @@ export class Gunrunners {
   constructor(players: Pick<Player, 'id' | 'name'>[], private readonly onChange: () => void, private readonly random = Math.random) {
     this.racers = players.map((player, index) => ({
       ...player, distance: -Math.floor(index / 4) * 55, lane: (index % 4 - 1.5) * 50,
-      speed: 0, position: index + 1, lap: 1, connected: true, finishedAt: null, dnf: false,
+      speed: 0, lateralSpeed: 0, position: index + 1, lap: 1, connected: true, finishedAt: null, dnf: false,
       item: null, boosting: false, shielded: false, spinning: false, drifting: false, driftCharge: 0,
       input: { ...NEUTRAL }, lastInput: -INPUT_TIMEOUT, accelerateSince: null,
-      boostUntil: 0, shieldUntil: 0, spinUntil: 0, invulnerableUntil: 0,
+      boostUntil: 0, shieldUntil: 0, spinUntil: 0, invulnerableUntil: 0, roughUntil: 0,
     }));
-    this.pickups = [500, 1400, 2300, 3200].flatMap((distance, row) =>
+    this.pickups = [500, 1400, 2300, 3520, 4360].flatMap((distance, row) =>
       [-75, 0, 75].map((lane, column) => ({ id: row * 3 + column, distance, lane, availableAt: 0 })),
     );
   }
@@ -105,6 +110,7 @@ export class Gunrunners {
     if (action === 'recover') {
       racer.lane = 0;
       racer.speed = 0;
+      racer.lateralSpeed = 0;
       racer.spinUntil = this.time + 1000;
       racer.driftCharge = 0;
       racer.drifting = false;
@@ -156,9 +162,10 @@ export class Gunrunners {
       stage: this.stage,
       countdownMs: Math.max(0, COUNTDOWN_MS - this.time),
       raceMs: Math.max(0, this.time - this.raceStartedAt),
+      collisionCount: this.collisionCount,
       laps: GUNRUNNERS_LAPS,
       racers: this.racers.map((racer) => ({
-        id: racer.id, name: racer.name, distance: racer.distance, lane: racer.lane, speed: racer.speed,
+        id: racer.id, name: racer.name, distance: racer.distance, lane: racer.lane, speed: racer.speed, lateralSpeed: racer.lateralSpeed,
         position: ranking.indexOf(racer) + 1, lap: Math.min(GUNRUNNERS_LAPS, Math.floor(Math.max(0, racer.distance) / GUNRUNNERS_LAP_LENGTH) + 1),
         connected: racer.connected, finishedAt: racer.finishedAt, dnf: racer.dnf, item: racer.item,
         boosting: racer.boostUntil > this.time, shielded: racer.shieldUntil > this.time,
@@ -192,18 +199,22 @@ export class Gunrunners {
       if (!racer.connected || racer.dnf || racer.finishedAt !== null) continue;
       const previous = racer.distance;
       const offRoad = Math.abs(racer.lane) > GUNRUNNERS_ROAD_HALF_WIDTH;
-      const maxSpeed = offRoad ? 75 : racer.boostUntil > this.time ? 235 : 170;
+      const maxSpeed = offRoad ? 75 : racer.roughUntil > this.time ? 100 : racer.boostUntil > this.time ? 235 : 170;
       if (racer.spinUntil > this.time) racer.speed = Math.max(0, racer.speed - 260 * seconds);
       else if (racer.input.brake) racer.speed = Math.max(-65, racer.speed - 180 * seconds);
       else if (racer.input.accelerate) racer.speed = Math.min(maxSpeed, racer.speed + 85 * seconds);
       else racer.speed = Math.sign(racer.speed) * Math.max(0, Math.abs(racer.speed) - 40 * seconds);
       if (racer.speed > maxSpeed) racer.speed = Math.max(maxSpeed, racer.speed - 100 * seconds);
-      if (racer.spinUntil <= this.time && Math.abs(racer.speed) > 5) {
-        const steering = racer.input.steer * (80 + Math.abs(racer.speed) * .28) * Math.sign(racer.speed);
-        const bend = gunrunnersTrackTurn(racer.distance + 140) * racer.speed * .32;
-        racer.lane = Math.max(-180, Math.min(180, racer.lane + (steering - bend) * seconds));
-      }
       const drifting = racer.input.drift && Math.abs(racer.input.steer) > .2 && racer.speed > 70 && racer.spinUntil <= this.time;
+      const steer = racer.spinUntil <= this.time ? racer.input.steer : 0;
+      const curve = gunrunnersTrackTurn(racer.distance + 180) - gunrunnersTrackTurn(racer.distance);
+      const desired = steer * Math.min(108, Math.abs(racer.speed) * .72) * Math.sign(racer.speed) -
+        curve * Math.abs(racer.speed) * (drifting ? .16 : .07);
+      const grip = drifting ? 3.8 : Math.abs(steer) > .05 ? 11 : 17;
+      racer.lateralSpeed += (desired - racer.lateralSpeed) * (1 - Math.exp(-grip * seconds));
+      const lane = racer.lane + racer.lateralSpeed * seconds;
+      racer.lane = Math.max(-180, Math.min(180, lane));
+      if (lane !== racer.lane) racer.lateralSpeed = 0;
       if (drifting) racer.driftCharge = Math.min(3000, racer.driftCharge + ms);
       else if (racer.drifting) {
         if (racer.driftCharge >= 700) racer.boostUntil = this.time + (racer.driftCharge >= 1800 ? 1900 : 1000);
@@ -219,8 +230,12 @@ export class Gunrunners {
         }
       }
       for (const hazard of this.hazards) {
-        if (hazard.owner !== racer.id && Math.abs(racer.lane - hazard.lane) < 32 && crossed(previous, racer.distance, hazard.distance)) {
-          this.hit(racer);
+        const range = hazard.type === 'gravel' ? 45 : hazard.type === 'barricade' ? 38 : 32;
+        if (hazard.owner !== racer.id && Math.abs(racer.lane - hazard.lane) < range && crossed(previous, racer.distance, hazard.distance)) {
+          if (hazard.type === 'gravel' || hazard.type === 'tires') {
+            racer.roughUntil = this.time + (hazard.type === 'tires' ? 1250 : 800);
+            racer.speed *= hazard.type === 'tires' ? .66 : .8;
+          } else this.hit(racer);
         }
       }
       if (racer.distance >= GUNRUNNERS_LAP_LENGTH * GUNRUNNERS_LAPS) {
@@ -275,13 +290,17 @@ export class Gunrunners {
       for (let j = i + 1; j < active.length; j++) {
         const a = active[i];
         const b = active[j];
-        const key = `${i}:${j}`;
-        if (Math.abs(a.distance - b.distance) >= 26 || Math.abs(a.lane - b.lane) >= 28 ||
+        const key = [a.id, b.id].sort().join(':');
+        const gap = trackPosition(a.distance - b.distance);
+        if (Math.min(gap, GUNRUNNERS_LAP_LENGTH - gap) >= 32 || Math.abs(a.lane - b.lane) >= 30 ||
           (this.collisionTimes.get(key) ?? 0) > this.time) continue;
         this.collisionTimes.set(key, this.time + 800);
+        this.collisionCount++;
         const direction = a.lane <= b.lane ? -1 : 1;
         a.lane = Math.max(-180, Math.min(180, a.lane + direction * 14));
         b.lane = Math.max(-180, Math.min(180, b.lane - direction * 14));
+        a.lateralSpeed = direction * 38;
+        b.lateralSpeed = -direction * 38;
         a.speed *= .88;
         b.speed *= .88;
       }

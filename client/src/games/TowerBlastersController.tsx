@@ -16,19 +16,26 @@ export function TowerBlastersController({ playerId, view, language: lang }: {
   const [angle, setAngle] = useState(45);
   const [power, setPower] = useState(70);
   const [weapon, setWeapon] = useState<TowerWeapon>('launcher');
+  const [shop, setShop] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const move = useRef(0);
+  const jumping = useRef(false);
   const input = useRef<TowerInput>({ move: 0, angle, power, weapon });
   input.current = { move: move.current, angle, power, weapon };
   const player = view.players.find((entry) => entry.id === playerId);
   const active = view.stage === 'turn' && view.activeId === playerId && !!player?.alive;
+  const serverAim = useRef(view.aim);
+  serverAim.current = view.aim;
 
   useEffect(() => {
     if (!active) return;
-    setAngle(45);
-    setPower(70);
-    setWeapon('launcher');
+    const { angle, power, weapon } = serverAim.current;
+    setAngle(angle);
+    setPower(power);
+    setWeapon(weapon);
+    input.current = { move: 0, angle, power, weapon };
     move.current = 0;
+    jumping.current = false;
   }, [active, view.activeId]);
 
   useEffect(() => {
@@ -70,6 +77,25 @@ export function TowerBlastersController({ playerId, view, language: lang }: {
     });
   }
 
+  function walk(x: number, y: number) {
+    move.current = x;
+    input.current.move = x;
+    const up = y < -.55;
+    if (up && !jumping.current) jump();
+    jumping.current = up;
+  }
+
+  function aim(x: number, y: number) {
+    const strength = Math.hypot(x, y);
+    if (strength < .12) return;
+    const direction = Math.round(Math.atan2(Math.max(0, -y), x) * 180 / Math.PI);
+    const force = Math.round(25 + 75 * strength);
+    input.current.angle = direction;
+    input.current.power = force;
+    setAngle(direction);
+    setPower(force);
+  }
+
   if (!player) return null;
   const current = view.players.find((entry) => entry.id === view.activeId);
   return <div className="tb-controller">
@@ -78,20 +104,15 @@ export function TowerBlastersController({ playerId, view, language: lang }: {
       active ? `${t(lang, 'tbYourTurn')} · ${(view.remainingMs / 1000).toFixed(1)}s` :
       view.stage === 'turn' ? t(lang, 'tbWaiting', { name: current?.name ?? '?' }) : t(lang, 'tbResolving')}</h2>
     {active && <section className="tb-controls">
-      <p>{t(lang, 'tbHint')}</p>
+      <p>{t(lang, 'tbStickHint')}</p>
       <progress className="tb-turn-meter" max={TOWER_TURN_MS} value={view.remainingMs} aria-label={t(lang, 'triviaSeconds', { seconds: Math.ceil(view.remainingMs / 1000) })} />
       <div className="tb-touch-board">
         <div className="tb-mobility">
-          <Thumbstick axis="horizontal" icon="↔" label={t(lang, 'tbMove')} onChange={(x) => { move.current = x; input.current.move = x; }} />
-          <button type="button" className="tb-button" onClick={jump}>{t(lang, 'tbJump')}</button>
+          <Thumbstick icon="↥" label={`${t(lang, 'tbMove')} / ${t(lang, 'tbJump')}`} onChange={walk} />
         </div>
-        <div className="tb-aim-panel">
-          <label>{t(lang, 'tbAim')}: {angle}°
-            <input type="range" min="0" max="180" value={angle} onChange={(event) => setAngle(Number(event.target.value))} />
-          </label>
-          <label>{t(lang, 'tbPower')}: {power}%
-            <input type="range" min="25" max="100" value={power} onChange={(event) => setPower(Number(event.target.value))} />
-          </label>
+        <div className="tb-center-actions">
+          <button type="button" className="tb-fire" onClick={fire}>{t(lang, 'tbFire')}</button>
+          <button type="button" className="tb-button" aria-expanded={shop} onClick={() => setShop(!shop)}>{t(lang, 'tbShop')}</button>
           <label>{t(lang, 'tbWeapon')}
             <select value={weapon} onChange={(event) => {
               const value = event.target.value;
@@ -103,11 +124,16 @@ export function TowerBlastersController({ playerId, view, language: lang }: {
             </select>
           </label>
         </div>
-        <button type="button" className="tb-fire" onClick={fire}>{t(lang, 'tbFire')}</button>
+        <div className="tb-aim-panel">
+          <Thumbstick icon="⊕" label={t(lang, 'tbAim')} onChange={aim} />
+          <output>{angle}° · {power}%</output>
+        </div>
       </div>
     </section>}
     {error && <p className="error" role="alert">{error}</p>}
-    {player.alive && view.stage !== 'finished' && <section className="tb-shop">
+    {!active && player.alive && view.stage !== 'finished' &&
+      <button type="button" className="tb-button tb-open-shop" aria-expanded={shop} onClick={() => setShop(!shop)}>{t(lang, 'tbShop')}</button>}
+    {shop && player.alive && view.stage !== 'finished' && <section className="tb-shop">
       <h3>{t(lang, 'tbShop')}</h3>
       <div>{(['grenade', 'heavy', 'heal', 'shield'] as const).map((item) =>
         <button key={item} type="button" className="tb-button" disabled={player.coins < TOWER_COSTS[item] ||

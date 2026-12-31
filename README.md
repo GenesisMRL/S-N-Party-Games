@@ -114,7 +114,7 @@ Timers are the engine's defaults, not from the spec: 30s per turn, 60s discussio
 
 Two to eight players fight endless, increasingly difficult waves in Quarantine District. The TV uses a Three.js arena with lit intersections, service alleys, and industrial buildings along the perimeter. If WebGL is unavailable, the TV shows a live tactical map instead. The host enters a team name in the lobby. On each phone, drag the left stick to move and the right stick to aim and fire; the top buttons use a grenade or health kit. Weapons reload automatically and have unlimited reserve ammunition.
 
-Kills pay the player who made them (including kills by their sentries). The phone shop is available throughout the game: buy weapons, grenades, health kits, armor or sentries; upgrade the equipped weapon's damage, fire rate, reload speed or magazine; and purchase adjacent map sections. Sentries are placed at the buyer's current position. Weapon upgrades apply only to that weapon.
+Kills pay the player who made them (including kills by their sentries). The phone shop sells weapons, grenades, health kits, armor, sentries, and upgrades. To open another district, walk to its gate and use the on-controller prompt; the shop cannot open gates remotely. Park planters, buildings, and street props provide cover and block shots. Sentries are placed at the buyer's current position. Weapon upgrades apply only to that weapon.
 
 Clearing a wave starts a 30-second break. Downed players return at the start of the break with a basic pistol, losing purchased weapons, weapon upgrades and armor; their money and unused supplies are retained. The run ends when no connected player remains alive. The leaderboard ranks teams by rounds survived, then kills, and stores the team name, map, rounds and kills.
 
@@ -124,9 +124,9 @@ Game logic is in [server/src/games/deadshift.ts](server/src/games/deadshift.ts);
 
 ### Tower Blasters
 
-Two to twenty players battle on a randomly generated, destructible landscape. The TV host selects free-for-all or 2–4 teams; in team mode every player picks a team on their phone and each team needs at least one player. Turns alternate between teams where possible.
+Two to twenty players battle on a randomly generated, destructible landscape with towers and caves. The TV host selects free-for-all or 2–4 teams; in team mode every player picks a team on their phone and each team needs at least one player. Turns alternate between teams where possible.
 
-The active player has 20 seconds to move, jump, aim and fire one shot. The TV frames the active player and estimated shot path, then follows the projectile. Firing ends the turn after the projectile and falling players settle; running out of time skips the shot. Explosions damage players and terrain, cause knockback and can send players falling. Friendly fire is enabled. The last surviving player or team wins; if nobody survives, the game is a draw.
+The active player has 20 seconds to move, jump, aim and fire one shot. Move the left stick sideways to walk and up to jump. The right stick sets direction, and distance from its center sets shot power. Releasing it keeps your aim, including for your next turn. Fire and Shop are between the sticks. The TV frames the active player and estimated shot path, then follows the projectile. Firing ends the turn after the projectile and falling players settle; running out of time skips the shot. Explosions damage players and terrain, cause knockback and can send players falling. Friendly fire is enabled. The last surviving player or team wins; if nobody survives, the game is a draw.
 
 Collect coins by moving over them; eliminating an opponent awards 30 coins. Wallets are personal in free-for-all and shared by teammates in team mode. Every wallet starts with 30 coins. All surviving players can use their phones to shop at any time: grenades and heavy shells add single-use ammunition, while health kits and shields apply immediately. The basic launcher has unlimited ammunition.
 
@@ -136,17 +136,19 @@ Game logic is in [server/src/games/tower-blasters.ts](server/src/games/tower-bla
 
 Two to eight players race three laps around Rustbowl Run. The TV displays a following view for each driver. On phones, hold gas, drag the steering stick left or right, brake (or hold it to reverse), or hold drift while steering and release it for a boost. Accelerate during the final moment of the countdown for a launch boost; holding it too early causes a spin. Steering is needed to follow bends; driving off the road slows the car, and Recover recenters it with a short penalty.
 
-Collect crates for one power-up at a time: Nitro boosts speed, Rockets chase a racer ahead, Oil leaves a hazard behind, Shields block one hit, and Shockwaves hit nearby racers ahead. Racers further behind have a better chance of offensive items and boosts. Wrecks and other vehicles are obstacles. The track is a lane-based arcade simulation: cars follow the circuit while steering changes their lateral position.
+Collect crates for one power-up at a time: Nitro boosts speed, Rockets chase a racer ahead, Oil leaves a hazard behind, Shields block one hit, and Shockwaves hit nearby racers ahead. Racers further behind have a better chance of offensive items and boosts. Wrecks and barricades can cause a spin; tire piles and gravel slow you down. Nearby cars can bump and push each other sideways, even one lap apart. The track uses arcade steering with stronger grip when you release the stick and more lateral momentum when drifting.
 
 The race ends when everyone finishes or 45 seconds after the first finisher; unfinished or disconnected racers are marked DNF. A five-minute maximum prevents an idle race from running forever. Game logic is in [server/src/games/gunrunners.ts](server/src/games/gunrunners.ts). Run focused tests with `node --import tsx --test server/test/gunrunners.test.ts`.
 
 ### Reaction Race
 
-Two to twenty players race to 100 distance units through repeating start-light, braking, upshift and hazard-dodging challenges. Watch the animated TV scene and tap the fixed phone button when the TV signals: faster reactions move the car further, up to 16 units. A tap received before the server opens the cue moves the car back up to 6 units and locks that player out of the current challenge; missed signals do not move the car. The first player to reach the finish wins.
+Two to twenty players race to 100 distance units through repeating start-light, braking, upshift and hazard-dodging challenges. Watch the full-screen TV cue and tap when its border flashes and the phone button turns red. Faster reactions move the car further, up to 16 units. A tap received before the server opens the cue moves the car back up to 6 units and locks that player out of the current challenge; missed signals do not move the car. The first player to reach the finish wins.
 
 Signals appear after a random delay and stay open for two seconds. Reaction times are measured by the server, so network latency can affect results; a reliable shared network is recommended. The TV remote pauses the race and its timers. Game logic is in [server/src/games/reaction-race.ts](server/src/games/reaction-race.ts).
 
 ## Known limitations
+
+- Turn on **Game audio** on the TV to hear original synthesized music and game cues in Reaction Race, Trivia Royale, Tower Blasters, DeadShift, and Gunrunners. Browsers require a click before playing audio; phones do not play duplicate audio.
 
 - Rooms are held in memory and are lost when the server restarts.
 - Temporary disconnects can recover for up to 45 seconds. Reloading the same TV tab within that window restores the room code, players, paired remote, and current game while the server is still running. A phone that stays disconnected leaves the room; a TV that stays disconnected closes it.

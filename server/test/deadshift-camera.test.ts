@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BoxGeometry, Group, MeshStandardMaterial, OrthographicCamera, Raycaster, Vector3 } from 'three';
+import { BoxGeometry, CylinderGeometry, Group, MeshStandardMaterial, OrthographicCamera, Raycaster, SphereGeometry, Vector3 } from 'three';
 import { DEADSHIFT_MAPS } from '../../shared/src/index.js';
 import { fitArenaCamera } from '../../client/src/games/DeadshiftArena.js';
 import { clearDistrict, createDistrict } from '../../client/src/games/deadshift-district.js';
@@ -20,8 +20,10 @@ test('the arena camera keeps spread-out players and their labels in view at diff
 test('district scenery removes a locked gate from the road when its neighboring section opens', () => {
   const ground = new Group();
   const box = new BoxGeometry();
+  const sphere = new SphereGeometry();
+  const cylinder = new CylinderGeometry();
   const material = new MeshStandardMaterial();
-  const dress = createDistrict(box, () => material);
+  const dress = createDistrict(box, sphere, cylinder, () => material);
   const map = DEADSHIFT_MAPS[0];
   const ray = new Raycaster(new Vector3(880, 22, 450), new Vector3(1, 0, 0), 0, 100);
   try {
@@ -36,6 +38,8 @@ test('district scenery removes a locked gate from the road when its neighboring 
   } finally {
     clearDistrict(ground);
     box.dispose();
+    sphere.dispose();
+    cylinder.dispose();
     material.dispose();
   }
 });

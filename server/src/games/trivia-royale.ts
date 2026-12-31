@@ -162,13 +162,9 @@ export class TriviaRoyale {
     const points = correct && this.act === 1 ? Math.round(MIN_POINTS + (MAX_POINTS - MIN_POINTS) * remainingFraction) : 0;
     this.answers.set(playerId, { choice, correct, points });
 
-    if (this.act === 3) {
-      if (!correct) {
-        this.scores.set(playerId, (this.scores.get(playerId) ?? 0) * WRONG_MULTIPLIER);
-      } else if (this.firstCorrectId === null) {
-        // The fastest correct answer earns the target, but the question stays open until the window closes.
-        this.firstCorrectId = playerId;
-      }
+    if (correct && this.firstCorrectId === null) this.firstCorrectId = playerId;
+    if (this.act === 3 && !correct) {
+      this.scores.set(playerId, (this.scores.get(playerId) ?? 0) * WRONG_MULTIPLIER);
     }
 
     if (this.allActiveHaveActed(this.answers)) this.resolveQuestion();
