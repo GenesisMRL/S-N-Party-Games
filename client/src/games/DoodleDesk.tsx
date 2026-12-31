@@ -3,6 +3,7 @@ import {
   AmbientLight, BoxGeometry, CanvasTexture, CylinderGeometry, DirectionalLight, Group, Mesh, MeshStandardMaterial,
   OrthographicCamera, Scene, SRGBColorSpace, TorusGeometry, WebGLRenderer, type BufferGeometry,
 } from 'three';
+import { createQualityGovernor } from '../lib/renderQuality';
 
 export interface DeskCue {
   reveal: boolean;
@@ -42,9 +43,11 @@ function woodTexture() {
 
 function mountDesk(canvas: HTMLCanvasElement) {
   const wood = woodTexture();
+  // The stamp cue is short, so judge it on a short window; the session tier carries across scenes.
+  const quality = createQualityGovernor({ windowMs: 500, onChange: () => resize() });
   let renderer: WebGLRenderer;
   try {
-    renderer = new WebGLRenderer({ canvas, antialias: true });
+    renderer = new WebGLRenderer({ canvas, antialias: quality.tier !== 'low' });
   } catch (error) {
     wood.dispose();
     throw error;
@@ -142,7 +145,10 @@ function mountDesk(canvas: HTMLCanvasElement) {
     canvas.dataset.ready = 'true';
   }
   function tick(now: number) {
-    if (last) elapsed += Math.min(now - last, 50);
+    if (last) {
+      quality.sample(now - last);
+      elapsed += Math.min(now - last, 50);
+    }
     last = now;
     draw();
     if (elapsed < 600) frame = requestAnimationFrame(tick);
@@ -157,7 +163,7 @@ function mountDesk(canvas: HTMLCanvasElement) {
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    const r = Math.min(window.devicePixelRatio || 1, 1.5, 1440 / w, 850 / h);
+    const r = quality.pixelRatio(Math.min(1.5, 1440 / w, 850 / h));
     if (w !== width || h !== height || ratio !== r) {
       width = w; height = h; ratio = r;
       renderer.setPixelRatio(r);
@@ -186,6 +192,7 @@ function mountDesk(canvas: HTMLCanvasElement) {
       sync();
     },
     dispose() {
+      quality.dispose();
       delete canvas.dataset.ready;
       cancelAnimationFrame(frame);
       observer.disconnect();

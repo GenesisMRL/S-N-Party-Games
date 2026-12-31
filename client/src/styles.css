@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  --bg: #c4f1ed;
+  --bg: #f2b39a;
   --panel: #fff6dd;
   --panel-raised: #fffdf3;
   --panel-soft: #dceee0;
@@ -16,9 +16,10 @@
   --shadow: #76522e30;
   --grain: url('/textures/grain.svg');
   --island:
-    radial-gradient(ellipse at 10% 100%, #477942 0 15%, transparent 15.2%),
-    radial-gradient(ellipse at 90% 100%, #62964a 0 18%, transparent 18.2%),
-    linear-gradient(165deg, #90def0 0%, #c4f1ed 43%, #f9d29b 43.2%, #e8ab70 100%);
+    radial-gradient(ellipse at 72% 18%, #ffd8a2a6, transparent 46%),
+    radial-gradient(ellipse at 10% 100%, #5b3a55 0 15%, transparent 15.2%),
+    radial-gradient(ellipse at 90% 100%, #6b4560 0 18%, transparent 18.2%),
+    linear-gradient(165deg, #6a5684 0%, #c27a8e 30%, #f2a88f 46%, #ffc696 62%, #b9798f 100%);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -27,7 +28,7 @@
 
 :root[data-theme='night'] {
   color-scheme: dark;
-  --bg: #102a3c;
+  --bg: #141b36;
   --panel: #173747;
   --panel-raised: #204655;
   --panel-soft: #244e4c;
@@ -45,7 +46,7 @@
     radial-gradient(circle at 87% 14%, #fff0c8 0 2%, #b4e1d82e 2.2% 5%, transparent 7%),
     radial-gradient(ellipse at 10% 100%, #112d2b 0 15%, transparent 15.2%),
     radial-gradient(ellipse at 90% 100%, #173c36 0 18%, transparent 18.2%),
-    linear-gradient(165deg, #0d233a 0%, #184352 43%, #254e51 43.2%, #41332f 100%);
+    linear-gradient(165deg, #111731 0%, #222b51 40%, #2b3a62 52%, #1a2140 100%);
 }
 
 :root:has(.mobile-controller) {
@@ -364,6 +365,7 @@ a {
 }
 
 .game-card strong { font-size: 1.2rem; }
+.game-card strong, .game-card span, .game-card small { text-shadow: 0 1px 2px #0b0d16, 0 0 10px #0b0d16cc; }
 .game-card:hover { border-color: var(--accent-2); }
 
 .game-card span {
@@ -375,13 +377,13 @@ a {
   margin-top: auto;
 }
 
-.game-card--trivia-royale { background-image: linear-gradient(90deg, #151927ed, #15192788), url('/games/trivia.svg'); }
-.game-card--paranormal-village { background-image: linear-gradient(90deg, #151927ed, #15192788), url('/games/paranormal.svg'); }
-.game-card--deadshift { background-image: linear-gradient(90deg, #151927ed, #15192788), url('/games/deadshift.svg'); }
-.game-card--gunrunners { background-image: linear-gradient(90deg, #151927ed, #15192788), url('/games/gunrunners.svg'); }
-.game-card--tower-blasters { background-image: linear-gradient(90deg, #151927ed, #15192788), url('/games/tower.svg'); }
-.game-card--reaction-race { background-image: linear-gradient(90deg, #151927ed, #15192788), url('/games/reaction.svg'); }
-.game-card--doodle-duel { background-image: linear-gradient(90deg, #151927ed, #15192788), url('/games/doodle.svg'); }
+.game-card--trivia-royale { background-image: linear-gradient(100deg, #151927e6 0%, #151927b3 45%, #15192766 100%), url('/games/trivia.svg'); }
+.game-card--paranormal-village { background-image: linear-gradient(100deg, #151927e6 0%, #151927b3 45%, #15192766 100%), url('/games/paranormal.svg'); }
+.game-card--deadshift { background-image: linear-gradient(100deg, #151927e6 0%, #151927b3 45%, #15192766 100%), url('/games/deadshift.svg'); }
+.game-card--gunrunners { background-image: linear-gradient(100deg, #151927e6 0%, #151927b3 45%, #15192766 100%), url('/games/gunrunners.svg'); }
+.game-card--tower-blasters { background-image: linear-gradient(100deg, #151927e6 0%, #151927b3 45%, #15192766 100%), url('/games/tower.svg'); }
+.game-card--reaction-race { background-image: linear-gradient(100deg, #151927e6 0%, #151927b3 45%, #15192766 100%), url('/games/reaction.svg'); }
+.game-card--doodle-duel { background-image: linear-gradient(100deg, #151927e6 0%, #151927b3 45%, #15192766 100%), url('/games/doodle.svg'); }
 
 .game-card.selected {
   border-color: var(--accent);
@@ -734,3 +736,14 @@ a {
     padding: .45rem .6rem;
   }
 }
+
+/* Accessibility: larger TV text scales every rem-based size. */
+:root[data-text-size='large'] { font-size: 125%; }
+.text-size-toggle span { font-weight: 800; }
+
+.player-mark circle { vector-effect: non-scaling-stroke; }
+.tb-team-symbol { font-size: 1.05em; line-height: 1; }
+
+.route-loading { min-height: 100dvh; }
+.game-loading p, .controller-loading { font-size: 1.4rem; opacity: .75; animation: opening-dot 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .game-loading p, .controller-loading { animation: none; } }

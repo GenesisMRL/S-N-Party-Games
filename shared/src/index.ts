@@ -74,6 +74,13 @@ export const GAMES: GameInfo[] = [
   },
 ];
 
+/** Colour-blind-safe player colours (Okabe–Ito based). Every player also gets a shape so colour is never the only cue. */
+export const PLAYER_COLORS = ['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#0072b2', '#d55e00', '#cc79a7', '#f4f4f4'] as const;
+export const PLAYER_MARKS = ['circle', 'triangle', 'square', 'diamond', 'star', 'plus', 'hexagon', 'ring'] as const;
+export type PlayerMark = (typeof PLAYER_MARKS)[number];
+export const playerColorIndex = (character: number) => character % PLAYER_COLORS.length;
+export const playerMarkIndex = (character: number) => (character >>> 16) % PLAYER_MARKS.length;
+
 export interface Player {
   id: string;
   name: string;
@@ -152,8 +159,18 @@ export * from './gunrunners.js';
 export * from './tower-blasters.js';
 export * from './reaction-race.js';
 
+/** Party-night points across games played in this room. Keyed by player ID. */
+export interface SessionStandings {
+  scores: Record<string, number>;
+  gamesPlayed: number;
+  /** Points awarded by the most recently finished game. */
+  lastAwards: Record<string, number> | null;
+  lastGameId: string | null;
+}
+
 export interface RoomState {
   code: string;
+  session: SessionStandings;
   players: Player[];
   phase: 'lobby' | 'playing';
   paused: boolean;
@@ -199,6 +216,7 @@ export interface ClientToServerEvents {
   'tv:start-game': () => void;
   'tv:trivia-continue': (act: TriviaAct, ack: (result: Result<null>) => void) => void;
   'tv:back-to-lobby': () => void;
+  'tv:reset-session': (ack: (result: Result<null>) => void) => void;
   'player:join': (
     payload: { roomCode: string; name: string; resumeToken?: string },
     ack: (result: Result<{ playerId: string; resumeToken: string; state: RoomState }>) => void,
@@ -222,7 +240,10 @@ export interface ClientToServerEvents {
   'player:tower-fire': (input: TowerInput, ack: (result: Result<null>) => void) => void;
   'player:tower-jump': (ack: (result: Result<null>) => void) => void;
   'player:tower-buy': (item: TowerShopItem, ack: (result: Result<null>) => void) => void;
-  'player:reaction': (payload: { round: number }, ack: (result: Result<null>) => void) => void;
+  /** `pressedAt` is the phone's tap time converted to server `Date.now()` time via clock sync. */
+  'player:reaction': (payload: { round: number; pressedAt?: number }, ack: (result: Result<null>) => void) => void;
+  /** Clock-sync ping; acknowledged with the server's `Date.now()`. */
+  'player:clock-sync': (clientSentAt: number, ack: (serverNow: number) => void) => void;
 }
 
 export interface ServerToClientEvents {

@@ -2,7 +2,9 @@ export const TOWER_WIDTH = 160;
 export const TOWER_HEIGHT = 72;
 export const TOWER_CELL = 10;
 export const TOWER_TURN_MS = 20_000;
-export const TOWER_TEAM_COLORS = ['#ff6b5c', '#66aaff', '#f3c75e', '#92d880'];
+// Colour-blind-safe; team symbols back up the colours wherever teams are listed.
+export const TOWER_TEAM_COLORS = ['#ff7a3d', '#56b4e9', '#f0e442', '#cc79a7'];
+export const TOWER_TEAM_SYMBOLS = ['▲', '●', '■', '◆'];
 export const TOWER_GRAVITY = 360;
 
 export function towerShotSpeed(power: number): number {

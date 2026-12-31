@@ -5,6 +5,7 @@ import {
   MeshBasicMaterial, MeshStandardMaterial, OctahedronGeometry, OrthographicCamera,
   Scene, TorusGeometry, WebGLRenderer,
 } from 'three';
+import { createQualityGovernor } from '../lib/renderQuality';
 
 export interface StudioCue {
   act: TriviaAct;
@@ -17,7 +18,9 @@ const accents = ['#7df0dd', '#ffc87c', '#9eb6ff'] as const;
 const cueLength = 950;
 
 function mountStudio(canvas: HTMLCanvasElement) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
+  // Cues are short, so judge them on a shorter window; the session tier carries across scenes.
+  const quality = createQualityGovernor({ windowMs: 800, onChange: () => resize() });
+  const renderer = new WebGLRenderer({ canvas, antialias: quality.tier !== 'low', alpha: true });
   const scene = new Scene();
   const camera = new OrthographicCamera(-12, 12, 2.8, -2.8, .1, 80);
   const key = new DirectionalLight('#ffe3b7', 3.2);
@@ -145,7 +148,10 @@ function mountStudio(canvas: HTMLCanvasElement) {
     }
   }
   function tick(now: number) {
-    if (previous) elapsed += Math.min(now - previous, 50);
+    if (previous) {
+      quality.sample(now - previous);
+      elapsed += Math.min(now - previous, 50);
+    }
     previous = now;
     draw();
     if (elapsed < cueLength) frame = requestAnimationFrame(tick);
@@ -153,7 +159,7 @@ function mountStudio(canvas: HTMLCanvasElement) {
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    const r = Math.min(window.devicePixelRatio || 1, 1.5, 1600 / w, 420 / h);
+    const r = quality.pixelRatio(Math.min(1.5, 1600 / w, 420 / h));
     if (w !== width || h !== height || r !== ratio) {
       width = w; height = h; ratio = r;
       renderer.setPixelRatio(r);
@@ -178,6 +184,7 @@ function mountStudio(canvas: HTMLCanvasElement) {
       sync();
     },
     dispose() {
+      quality.dispose();
       delete canvas.dataset.ready;
       cancelAnimationFrame(frame);
       observer.disconnect();

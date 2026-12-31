@@ -5,6 +5,7 @@ import {
   SphereGeometry, WebGLRenderer, type Material, type Matrix4,
 } from 'three';
 import type { VillageLight } from './paranormal-cues';
+import { createQualityGovernor } from '../lib/renderQuality';
 
 export interface VillageSceneCue {
   light: VillageLight;
@@ -20,7 +21,9 @@ const lighting = {
 const duration = 1350;
 
 function mountVillage(canvas: HTMLCanvasElement) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true });
+  // Cues are short, so judge them on a shorter window; the session tier carries across scenes.
+  const quality = createQualityGovernor({ windowMs: 800, onChange: () => resize() });
+  const renderer = new WebGLRenderer({ canvas, antialias: quality.tier !== 'low' });
   const scene = new Scene();
   const sky = new Color();
   const fog = new FogExp2(sky, .043);
@@ -186,7 +189,10 @@ function mountVillage(canvas: HTMLCanvasElement) {
     canvas.dataset.ready = 'true';
   }
   function tick(now: number) {
-    if (previousTime) elapsed += Math.min(now - previousTime, 50);
+    if (previousTime) {
+      quality.sample(now - previousTime);
+      elapsed += Math.min(now - previousTime, 50);
+    }
     previousTime = now;
     draw();
     if (elapsed < duration) frame = requestAnimationFrame(tick);
@@ -201,7 +207,7 @@ function mountVillage(canvas: HTMLCanvasElement) {
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    const r = Math.min(window.devicePixelRatio || 1, 1.5, 1600 / w, 520 / h);
+    const r = quality.pixelRatio(Math.min(1.5, 1600 / w, 520 / h));
     if (w !== width || h !== height || r !== ratio) {
       width = w; height = h; ratio = r;
       renderer.setPixelRatio(r);
@@ -230,6 +236,7 @@ function mountVillage(canvas: HTMLCanvasElement) {
       sync();
     },
     dispose() {
+      quality.dispose();
       delete canvas.dataset.ready;
       cancelAnimationFrame(frame);
       observer.disconnect();

@@ -1,45 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 460">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 350">
   <defs>
-    <linearGradient id="wood" x2="95%" y2="100%"><stop stop-color="#b6815b"/><stop offset="1" stop-color="#604035"/></linearGradient>
-    <linearGradient id="paper" x2="0" y2="100%"><stop stop-color="#fff5df"/><stop offset="1" stop-color="#dec6a1"/></linearGradient>
-    <linearGradient id="cup" x2="100%" y2="100%"><stop stop-color="#7ea7a5"/><stop offset="1" stop-color="#2a4d5b"/></linearGradient>
-    <pattern id="grain" width="270" height="62" patternUnits="userSpaceOnUse">
-      <path d="M0 0h270" stroke="#573a30" stroke-width="2"/>
-      <path d="M0 4h270M0 13q63-4 124 0t146 0M0 28q48 4 131-2t139 2M0 43q70-5 138 0t132 0M0 52q40 2 103-1t167 1" fill="none" stroke="#e9b786" stroke-opacity=".38"/>
-    </pattern>
-    <g id="pencil">
-      <path d="M0-6h140v12H0zM140-6l23 6-23 6Z" fill="#dbb58e"/>
-      <path d="M0-6h133v12H0z" fill="#c7a05f"/>
-      <path d="M0-6h106v12H0z" fill="currentColor"/>
-      <path d="M-19-6H0v12h-19q-4 0-4-4v-4q0-4 4-4Z" fill="#d78a77"/>
-      <path d="M153-2.6l10 2.6-10 2.6Z" fill="#263441"/>
-      <path d="M1-4h104" stroke="#fff1d2" stroke-opacity=".5"/>
-    </g>
+    <linearGradient id="desk" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3a2238"/><stop offset=".5" stop-color="#6a3a3e"/><stop offset="1" stop-color="#2a1628"/></linearGradient>
+    <radialGradient id="lamp" cx=".78" cy=".1" r=".75"><stop stop-color="#ffd9a0" stop-opacity=".7"/><stop offset=".5" stop-color="#ff9a7a" stop-opacity=".22"/><stop offset="1" stop-color="#ff9a7a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff8ec"/><stop offset=".7" stop-color="#f4e6d2"/><stop offset="1" stop-color="#dcc6b0"/></linearGradient>
+    <linearGradient id="paperL" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#f6ead8"/><stop offset="1" stop-color="#c8b09c"/></linearGradient>
+    <linearGradient id="pencil" x2="0" y2="1"><stop stop-color="#ffe08a"/><stop offset=".5" stop-color="#ffb43a"/><stop offset="1" stop-color="#c8741a"/></linearGradient>
+    <radialGradient id="vig" cx=".68" cy=".45" r=".8"><stop offset=".55" stop-color="#0e0818" stop-opacity="0"/><stop offset="1" stop-color="#0e0818" stop-opacity=".8"/></radialGradient>
+    <pattern id="lines" width="20" height="16" patternUnits="userSpaceOnUse"><path d="M0 15.5h20" stroke="#9ab8e0" stroke-opacity=".45"/></pattern>
+    <filter id="blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="grain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 .92 0 0 0 0 .85 .35 0 0 0 -.12"/></filter>
   </defs>
-  <path fill="url(#wood)" d="M0 0h760v460H0z"/>
-  <path fill="url(#grain)" d="M0 0h760v460H0z"/>
-  <g transform="translate(224 79) rotate(-8 153 149)">
-    <rect x="3" y="12" width="328" height="319" rx="6" fill="#362b2d" opacity=".48"/>
-    <rect x="-7" y="3" width="330" height="320" rx="4" fill="#af9075"/>
-    <rect x="-3" y="0" width="330" height="318" rx="4" fill="#d8bb98"/>
-    <rect x="0" y="-5" width="330" height="316" rx="4" fill="url(#paper)"/>
-    <path d="M55 229q40-73 63-53 22 17 42-9t34-13q50 29 82-33M111 160q-17-35 15-48 24-9 38 22m-44-31-5-21m20 19 9-22m33 78q-7-19 6-32t21-6" fill="none" stroke="#375264" stroke-width="6" stroke-linecap="round"/>
-    <path d="m205 119 27-32m-11 38 36-9m-155 108 31-4m-43 25 17 5" fill="none" stroke="#b65d50" stroke-width="5" stroke-linecap="round"/>
+  <rect width="800" height="350" fill="url(#desk)"/>
+  <g stroke="#2a1426" stroke-opacity=".35" fill="none"><path d="M0 60q300 20 800-10M0 140q300 30 800 0M0 230q300 20 800-6M0 310q300 24 800 0"/></g>
+  <rect width="800" height="350" fill="url(#lamp)"/>
+  <!-- sketchbook -->
+  <g transform="rotate(-6 600 190)">
+    <path d="M396 50h390v268H396z" fill="#000" opacity=".45" filter="url(#blur)" transform="translate(8 12)"/>
+    <path d="M390 44h200v270H390z" fill="url(#paperL)"/>
+    <path d="M590 44h200v270H590z" fill="url(#paper)"/>
+    <path d="M390 44h400v270H390z" fill="url(#lines)"/>
+    <path d="M590 44v270" stroke="#b89a88" stroke-width="3"/>
+    <path d="M578 44h24v270h-24z" fill="#000" opacity=".08"/>
+    <g fill="#3a2a3a"><circle cx="590" cy="64" r="3"/><circle cx="590" cy="104" r="3"/><circle cx="590" cy="144" r="3"/><circle cx="590" cy="184" r="3"/><circle cx="590" cy="224" r="3"/><circle cx="590" cy="264" r="3"/><circle cx="590" cy="300" r="3"/></g>
+    <!-- flat doodles on page -->
+    <path d="M420 120q20-30 40 0t40 0" fill="none" stroke="#3aa0ff" stroke-width="4" stroke-linecap="round"/>
+    <path d="M430 200c-10-30 40-40 40-10s-50 30-30 50 50 0 60-20" fill="none" stroke="#ff5a8a" stroke-width="4" stroke-linecap="round"/>
+    <path d="M460 270l10-20 10 20 22 2-16 14 6 22-22-12-20 12 6-22-16-14z" fill="none" stroke="#ffb43a" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M620 260q30-40 60 0t60 0" fill="none" stroke="#7a5aff" stroke-width="4" stroke-linecap="round"/>
+    <path d="M640 290c20 10 60 10 90-4" fill="none" stroke="#3aa0ff" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round"/>
   </g>
-  <g transform="translate(88 163) rotate(55)"><use href="#pencil" color="#315d6c"/><use href="#pencil" color="#b35549" transform="translate(16 22) rotate(-7)"/><use href="#pencil" color="#dcb26e" transform="translate(5 42) rotate(-12)"/></g>
-  <g transform="translate(634 126)">
-    <ellipse cx="9" cy="12" rx="71" ry="61" fill="#422c27" opacity=".46"/>
-    <path d="M55-8q47-16 45 14Q96 29 54 28" fill="none" stroke="#537d82" stroke-width="13"/>
-    <ellipse rx="64" ry="55" fill="url(#cup)"/>
-    <ellipse rx="51" ry="44" fill="#5a332b" stroke="#caab8d" stroke-width="4"/>
-    <path d="M-31-11q13-19 38-17M-32 19q17 13 40 14" fill="none" stroke="#b78665" stroke-width="2"/>
+  <!-- doodle monster stepping off the page -->
+  <g transform="translate(676 170)">
+    <ellipse cx="6" cy="62" rx="58" ry="10" fill="#2a1426" opacity=".35"/>
+    <path d="M-52 6c-4-46 34-70 60-64 30 6 52 30 46 64-4 30-24 48-52 50-30 2-50-20-54-50z" fill="#5ad0a0" stroke="#1e2a3a" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M-40-10c10-30 40-40 60-30" fill="none" stroke="#c8ffe6" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+    <path d="M-26-50l-10-26 22 16M22-54l14-24 2 28" fill="#ff8a6a" stroke="#1e2a3a" stroke-width="4" stroke-linejoin="round"/>
+    <circle cx="-14" cy="-6" r="13" fill="#fff" stroke="#1e2a3a" stroke-width="4"/><circle cx="-10" cy="-4" r="5" fill="#1e2a3a"/>
+    <circle cx="20" cy="-10" r="10" fill="#fff" stroke="#1e2a3a" stroke-width="4"/><circle cx="23" cy="-8" r="4" fill="#1e2a3a"/>
+    <path d="M-22 22q20 18 46 0" fill="#7a1a3a" stroke="#1e2a3a" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M-12 26l4 7 4-6M8 27l4 6 3-7" fill="#fff" stroke="#1e2a3a" stroke-width="2"/>
+    <path d="M-50 10l-28-18-6 8M-90-4l8 4 -2-12M50 0l30-26M74-30l10 4-4-12" fill="none" stroke="#1e2a3a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-20 54l-4 14h-12M24 54l4 14h14" fill="none" stroke="#1e2a3a" stroke-width="4" stroke-linecap="round"/>
+    <path d="M-70-40l-8-8M-74-26l-12 0M84-50l8-8M92-36l12-2" stroke="#ffd27a" stroke-width="3" stroke-linecap="round"/>
   </g>
-  <g transform="translate(593 278) rotate(12)">
-    <path fill="#422e2e" opacity=".36" d="M3 8h125v90H3z"/>
-    <path fill="#e1c4a0" d="M0 1h124v92H0z"/>
-    <path fill="#f3debc" d="M-4-1h121v87H-4z"/>
-    <path stroke="#647987" d="M14 20h60m-60 12h83m-83 12h44m-44 12h69"/>
-    <rect x="59" y="45" width="40" height="28" rx="4" fill="#704c3d"/>
-    <circle cx="80" cy="56" r="13" fill="#d3a772" stroke="#b2855b" stroke-width="3"/>
+  <!-- rocket doodle lifting off -->
+  <g transform="translate(520 92) rotate(28)">
+    <ellipse cx="10" cy="60" rx="20" ry="6" fill="#2a1426" opacity=".25"/>
+    <path d="M0-34c14 10 18 34 12 54H-12c-6-20-2-44 12-54z" fill="#fff8ec" stroke="#1e2a3a" stroke-width="3.5" stroke-linejoin="round"/>
+    <circle cy="-8" r="6" fill="#3aa0ff" stroke="#1e2a3a" stroke-width="3"/>
+    <path d="M-12 8l-10 16 10-2M12 8l10 16-10-2" fill="#ff5a8a" stroke="#1e2a3a" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M-8 22q8 26 16 0" fill="#ffb43a" stroke="#ff7a3a" stroke-width="3"/>
+    <path d="M-6 36q6 14 12 0" fill="none" stroke="#ffb43a" stroke-width="2" stroke-dasharray="3 4"/>
   </g>
+  <!-- heart & sparkles floating -->
+  <path d="M760 60c-8-14-30-6-22 10l22 20 22-20c8-16-14-24-22-10z" fill="#ff5a8a" stroke="#1e2a3a" stroke-width="3" stroke-linejoin="round" transform="rotate(12 760 70)"/>
+  <g stroke="#ffd27a" stroke-width="3" stroke-linecap="round"><path d="M600 50v14M593 57h14M470 40v10M465 45h10M780 160v12M774 166h12"/></g>
+  <!-- crumpled paper balls -->
+  <g>
+    <ellipse cx="420" cy="330" rx="34" ry="8" fill="#000" opacity=".35"/>
+    <path d="M392 316l10-22 22-8 20 6 10 18-6 18-24 6-22-6z" fill="#efe2d0"/>
+    <path d="M402 294l14 14 8-22M416 308l-24 8M416 308l14 16 20-24M430 324l-6 8" fill="none" stroke="#b8a090" stroke-width="1.5"/>
+    <path d="M424 286l20 6 10 18" fill="none" stroke="#fff" stroke-width="2" opacity=".8"/>
+    <ellipse cx="770" cy="324" rx="26" ry="6" fill="#000" opacity=".35"/>
+    <path d="M748 312l8-18 18-6 16 6 6 14-6 14-18 4-18-6z" fill="#e8d8c4"/>
+    <path d="M756 294l12 12 6-18M768 306l-20 6M768 306l10 12 16-18" fill="none" stroke="#b8a090" stroke-width="1.5"/>
+  </g>
+  <!-- pencil -->
+  <g transform="translate(560 322) rotate(-18)">
+    <ellipse cx="0" cy="14" rx="150" ry="7" fill="#000" opacity=".35"/>
+    <path d="M-140-9h240v18h-240z" fill="url(#pencil)"/>
+    <path d="M-140-3h240M-140 3h240" stroke="#c8741a" stroke-opacity=".6"/>
+    <path d="M-140-9h240" stroke="#fff1c4" stroke-width="1.5"/>
+    <path d="M-160-9h20v18h-20z" fill="#c8c8d0"/><path d="M-152-9v18M-146-9v18" stroke="#8a8a9a"/>
+    <path d="M-184-9q-8 9 0 18h24v-18z" fill="#ff8aa0"/>
+    <path d="M100-9l34 9-34 9z" fill="#f4d8b0"/>
+    <path d="M124-3l10 3-10 3z" fill="#2a2a3a"/>
+  </g>
+  <path d="M694 290q20-14 40-6" fill="none" stroke="#2a2a3a" stroke-width="2.5" stroke-linecap="round"/>
+  <rect width="800" height="350" fill="url(#vig)"/>
+  <rect width="800" height="350" filter="url(#grain)" opacity=".45"/>
 </svg>

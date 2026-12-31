@@ -1,24 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 350">
   <defs>
-    <linearGradient id="sky" x2="0" y2="100%"><stop stop-color="#663f49"/><stop offset="1" stop-color="#efa76c"/></linearGradient>
-    <linearGradient id="armor" x2="0" y2="100%"><stop stop-color="#e4a46d"/><stop offset=".45" stop-color="#a44d34"/><stop offset="1" stop-color="#4f2d2b"/></linearGradient>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#2a1d4f"/><stop offset=".35" stop-color="#7a3a6e"/><stop offset=".62" stop-color="#ef7a5e"/><stop offset=".8" stop-color="#ffc48a"/></linearGradient>
+    <radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset=".22" stop-color="#fff3d0"/><stop offset=".3" stop-color="#ffd08a" stop-opacity=".8"/><stop offset="1" stop-color="#ff8a5a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="mesaFar" x2="0" y2="1"><stop stop-color="#b8607a"/><stop offset="1" stop-color="#d98a7a"/></linearGradient>
+    <linearGradient id="mesaMid" x2="0" y2="1"><stop stop-color="#6e3456"/><stop offset="1" stop-color="#8a4a5a"/></linearGradient>
+    <linearGradient id="cliff" x1="0" x2="1"><stop stop-color="#2a1630"/><stop offset=".8" stop-color="#4a2238"/><stop offset="1" stop-color="#ff9a6a"/></linearGradient>
+    <linearGradient id="ground" x2="0" y2="1"><stop stop-color="#c46a52"/><stop offset=".4" stop-color="#7a3a42"/><stop offset="1" stop-color="#2a1426"/></linearGradient>
+    <linearGradient id="dust" x2="1"><stop stop-color="#ffcf9a" stop-opacity="0"/><stop offset=".7" stop-color="#ffcf9a" stop-opacity=".55"/><stop offset="1" stop-color="#ffe2b8" stop-opacity=".8"/></linearGradient>
+    <linearGradient id="body" x2="0" y2="1"><stop stop-color="#ff8a5a"/><stop offset=".5" stop-color="#c2413a"/><stop offset="1" stop-color="#5a1a2a"/></linearGradient>
+    <radialGradient id="vig" cx=".68" cy=".55" r=".8"><stop offset=".55" stop-color="#140818" stop-opacity="0"/><stop offset="1" stop-color="#140818" stop-opacity=".8"/></radialGradient>
+    <filter id="blur" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="7"/></filter>
+    <filter id="grain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 .92 0 0 0 0 .85 .35 0 0 0 -.12"/></filter>
+    <g id="wheel"><circle r="25" fill="#16101a"/><circle r="25" fill="none" stroke="#ffb07a" stroke-width="2" stroke-dasharray="6 5" opacity=".55"/><circle r="12" fill="#3a3040"/><circle r="12" fill="none" stroke="#ffcf9a" stroke-width="2"/><circle r="4" fill="#ffcf9a"/></g>
   </defs>
-  <path fill="url(#sky)" d="M0 0h640v360H0z"/>
-  <circle cx="466" cy="121" r="52" fill="#ffd29c"/>
-  <path fill="#91584c" d="M0 169l88-50 37 22 42-16 82 44 108-36 37 16 81 40 95-26 70 26v171H0z"/>
-  <path fill="#69443c" d="M0 118l110-38 78 21 24 61 39 22 32 51-65 125H0zm640-48-76 6-53 45-12 45-62 57 8 137h195z"/>
-  <path fill="#a96c51" d="m0 235 198-50 74 40 86 13 145-57 137 37v142H0z"/>
-  <path fill="#463937" d="m46 360 276-129 66-3 243 132z"/>
-  <path fill="none" stroke="#c1a089" stroke-width="4" d="m73 360 255-127m263 127L390 231"/>
-  <g transform="translate(287 121)">
-    <ellipse cx="187" cy="177" rx="150" ry="36" fill="#372b29"/>
-    <path d="M39 111h46v85H31c-17-10-19-58 8-85zm224-11h38c23 13 19 63-4 82l-44 4z" fill="#212225" stroke="#71645a" stroke-width="7"/>
-    <path d="m66 104 35-40 119-13 68 39-12 69-195 25-23-26Z" fill="url(#armor)" stroke="#d19b78" stroke-width="3"/>
-    <path d="m100 68 26-44 69-7 32 33 8 46-122 17Z" fill="#2a3337" stroke="#ad8772" stroke-width="10"/>
-    <path d="m128 31 52-6 28 27-87 12z" fill="#738f90"/>
-    <path d="m118 114 130-16-5 34-109 19Z" fill="#443431"/>
-    <path d="m77 151 199-24 13 13-7 17-205 29-19-15Z" fill="#373739" stroke="#9b8776" stroke-width="4"/>
-    <path d="m82 137 38-5 2 11-37 5zm151-20 33-4 1 11-33 4z" fill="#ff845a"/>
-    <path d="m159 146 6 22m20-26 6 22m20-25 6 21" stroke="#cead74" stroke-width="6"/>
+  <rect width="800" height="350" fill="url(#sky)"/>
+  <circle cx="660" cy="190" r="170" fill="url(#sun)"/>
+  <g stroke="#ffe2b8" stroke-opacity=".25"><path d="M400 120h400M450 145h350M500 170h300"/></g>
+  <!-- far mesas -->
+  <path d="M0 220h80v-40h60v24h70v-30h40l20 46h110v-26h50v20h120v-36h44l18 42h188v30H0z" fill="url(#mesaFar)" opacity=".9"/>
+  <path d="M0 240h40l30-50h50l24 50h140v-20l60-28h40l30 48h120l40-60h60l40 60h126v40H0z" fill="url(#mesaMid)"/>
+  <!-- canyon walls -->
+  <path d="M0 0h200l-20 60 30 40-26 70 10 60-40 120H0z" fill="url(#cliff)"/>
+  <path d="M800 70l-50 30 10 40-30 40 14 50-20 120h76z" fill="#2a1630"/>
+  <path d="M750 100l10 40-30 40 14 50-20 120" fill="none" stroke="#ffb08a" stroke-width="2" opacity=".6"/>
+  <!-- ground -->
+  <path d="M0 262q200-12 400-6t400 2v92H0z" fill="url(#ground)"/>
+  <g stroke="#ffcf9a" stroke-opacity=".3" stroke-width="2"><path d="M300 300l-160 50M520 290l-60 60M640 288l40 62"/></g>
+  <!-- dust plume -->
+  <g filter="url(#blur)">
+    <ellipse cx="380" cy="250" rx="160" ry="34" fill="url(#dust)" opacity=".7"/>
+    <ellipse cx="470" cy="262" rx="110" ry="28" fill="#ffd6a8" opacity=".55"/>
+    <circle cx="520" cy="246" r="26" fill="#ffe2b8" opacity=".6"/>
+    <circle cx="300" cy="228" r="40" fill="#e8a07a" opacity=".35"/>
   </g>
+  <!-- motion streaks -->
+  <g stroke="#fff1d6" stroke-linecap="round"><path d="M300 200h150" stroke-opacity=".35" stroke-width="2"/><path d="M340 226h170" stroke-opacity=".5" stroke-width="3"/><path d="M380 186h110" stroke-opacity=".3" stroke-width="2"/><path d="M420 214h100" stroke-opacity=".45" stroke-width="2"/></g>
+  <!-- buggy -->
+  <g transform="translate(640 278) rotate(-5)">
+    <ellipse cx="0" cy="4" rx="110" ry="9" fill="#1a0c18" opacity=".6"/>
+    <path d="M-90-44l-28-6-2 10 26 4z" fill="#2a1a2a"/>
+    <path d="M-92-30l12-20h110l50 8 24 10-6 12H-86z" fill="url(#body)"/>
+    <path d="M-92-30l12-20h110l50 8 24 10" fill="none" stroke="#ffe2b8" stroke-width="2" opacity=".8"/>
+    <path d="M-40-40h90M-60-26h60" stroke="#ffd29a" stroke-width="3" opacity=".7"/>
+    <path d="M-70-50l26-44h56l30 44M-44-94l18 44M-20-94l-6 44" fill="none" stroke="#1c1220" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M-70-50l26-44h56l30 44" fill="none" stroke="#ffb07a" stroke-width="1.6" opacity=".8"/>
+    <circle cx="-14" cy="-64" r="11" fill="#2a1a2a"/><path d="M-22-66a11 11 0 0 1 18-6" fill="none" stroke="#7ff3ff" stroke-width="3"/>
+    <!-- turret -->
+    <path d="M-6-94v-10h16v10z" fill="#1c1220"/>
+    <path d="M-10-112h30l6 6v8h-36z" fill="#2c2030"/>
+    <path d="M24-108l64-8v7l-64 6z" fill="#1c1220"/>
+    <path d="M24-108l64-8" stroke="#ffcf9a" stroke-width="1.5"/>
+    <circle cx="94" cy="-113" r="9" fill="#ffd27a" opacity=".9" filter="url(#blur)"/>
+    <path d="M88-113l18-8-6 8 10 4z" fill="#fff1c4"/>
+    <use href="#wheel" x="-62" y="-20"/>
+    <use href="#wheel" x="70" y="-18" transform="scale(1)"/>
+    <path d="M-104-36h-30M-100-26h-44" stroke="#ffe2b8" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+  </g>
+  <!-- flying pebbles -->
+  <g fill="#3a1e2a"><circle cx="560" cy="250" r="3"/><circle cx="545" cy="236" r="2"/><circle cx="575" cy="228" r="2.5"/><path d="M520 262l6-4 3 5z"/></g>
+  <rect width="800" height="350" fill="url(#vig)"/>
+  <rect width="800" height="350" filter="url(#grain)" opacity=".5"/>
 </svg>

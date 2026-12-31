@@ -101,3 +101,191 @@
   .cinematic-hub .game-card { transition: none; }
   .cinematic-hub .game-card:hover { transform: none; }
 }
+
+/* Opening room: the island atmosphere before the TV has a room. */
+.opening-room { min-height: 100dvh; }
+
+.opening-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: .9rem;
+  width: min(34rem, 92vw);
+  padding: clamp(2rem, 5vw, 3.25rem) clamp(1.5rem, 4vw, 3rem);
+  overflow: hidden;
+  border: 1px solid #ffd7a861;
+  border-radius: 28px;
+  color: #fff3e2;
+  background: linear-gradient(160deg, #4a2f50e6, #2b1f3ef0 58%, #1c1830f5);
+  box-shadow: 0 30px 70px #12081c80, inset 0 1px 0 #ffe7c461;
+  backdrop-filter: blur(10px);
+}
+
+:root[data-theme='night'] .opening-card {
+  border-color: #9fb4ff40;
+  background: linear-gradient(160deg, #1d2950eb, #121a36f2 60%, #0c1126f7);
+}
+
+.opening-card h1 { font-size: clamp(2rem, 5vw, 3.2rem); color: inherit; }
+.opening-card h1.opening-error { font-size: clamp(1.5rem, 3vw, 2.1rem); text-wrap: balance; }
+.opening-card .eyebrow { color: #ffc89a; letter-spacing: .18em; }
+.opening-card .muted { color: #f2d9cb; margin: 0; }
+.opening-home { color: #ffd2a6; }
+
+.opening-sun {
+  position: absolute;
+  inset: auto -20% 62% auto;
+  width: 18rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffcf8c 0 22%, #ff9c7a55 38%, transparent 68%);
+  opacity: .55;
+  pointer-events: none;
+  z-index: -1;
+}
+
+:root[data-theme='night'] .opening-sun { background: radial-gradient(circle, #e8ecff 0 14%, #8ea2ff33 34%, transparent 64%); }
+
+.opening-dots { display: flex; gap: .55rem; }
+.opening-dots span {
+  width: .8rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffb781;
+  animation: opening-dot 1.2s ease-in-out infinite;
+}
+.opening-dots span:nth-child(2) { animation-delay: .15s; }
+.opening-dots span:nth-child(3) { animation-delay: .3s; }
+
+@keyframes opening-dot {
+  0%, 100% { transform: translateY(0); opacity: .45; }
+  40% { transform: translateY(-.55rem); opacity: 1; }
+}
+
+/* Party standings in the lobby and the end-of-night podium. */
+.party-standings {
+  display: grid;
+  gap: .6rem;
+  margin: 1rem 0 1.25rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--panel-raised) 82%, transparent);
+}
+
+.party-standings header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.party-standings h2 { margin: 0; font-size: 1.3rem; }
+.party-standings header small { color: var(--muted); }
+.party-standings p { margin: 0; }
+.party-standings > .btn { justify-self: start; }
+
+.party-standings > ol { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+.party-standings > ol > li {
+  display: grid;
+  grid-template-columns: 1.6rem auto 1fr auto auto;
+  align-items: center;
+  gap: .55rem;
+  padding: .3rem .55rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel-soft) 55%, transparent);
+}
+.party-standings > ol > li[data-place='1'] { background: linear-gradient(90deg, #f6b65a66, transparent); }
+.party-place { font-weight: 800; text-align: center; color: var(--accent); }
+.party-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.party-award { color: var(--ok); font-weight: 700; font-size: .9rem; }
+
+.party-podium {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  background: radial-gradient(ellipse at 50% 30%, #ffb27a40, transparent 60%), #140c1fcc;
+  backdrop-filter: blur(6px);
+  animation: party-fade .35s ease-out;
+}
+
+.party-podium-card {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  width: min(56rem, 100%);
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border: 1px solid #ffd7a861;
+  border-radius: 28px;
+  color: #fff3e2;
+  background: linear-gradient(165deg, #4b2f55, #241933 70%);
+  box-shadow: 0 30px 80px #0009;
+}
+:root[data-theme='night'] .party-podium-card { background: linear-gradient(165deg, #22305c, #0f1530 70%); }
+.party-podium-card h2 { margin: 0; font-size: clamp(2rem, 5vw, 3.4rem); }
+.party-podium-card .eyebrow { color: #ffc89a; }
+
+.party-podium-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 1rem;
+  width: 100%;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.party-step {
+  display: grid;
+  justify-items: center;
+  gap: .35rem;
+  text-align: center;
+  animation: party-rise .7s cubic-bezier(.2, .9, .3, 1.25) both;
+}
+.party-step strong { font-size: 1.3rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.party-step span { color: #f2d9cb; }
+.party-step .party-podium-character { width: 4.5rem; height: 4.5rem; }
+.party-step.party-step-1 .party-podium-character { width: 6rem; height: 6rem; filter: drop-shadow(0 0 18px #ffcf7a); }
+
+.party-step-block {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  border-radius: 14px 14px 4px 4px;
+  font-size: 2.4rem;
+  font-weight: 900;
+  color: #3a2238;
+  background: linear-gradient(180deg, #f0d7c0, #c79b8d);
+  box-shadow: inset 0 2px 0 #fff8, 0 12px 24px #0006;
+}
+.party-step-1 .party-step-block { height: 10rem; background: linear-gradient(180deg, #ffe08a, #e3a23f); }
+.party-step-2 .party-step-block { height: 7rem; background: linear-gradient(180deg, #eef1f7, #a9b4c6); }
+.party-step-3 .party-step-block { height: 5rem; background: linear-gradient(180deg, #f2b98a, #b06f45); }
+.party-podium-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
+
+.party-awards {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  z-index: 30;
+  display: grid;
+  gap: .4rem;
+  min-width: min(30rem, 90vw);
+  padding: .8rem 1.1rem;
+  border: 1px solid #ffd7a870;
+  border-radius: 18px;
+  color: #fff3e2;
+  background: linear-gradient(160deg, #4a2f50f0, #241933f5);
+  box-shadow: 0 18px 40px #0008;
+  transform: translateX(-50%);
+  animation: party-slide .5s ease-out both;
+}
+.party-awards ul { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: 0; padding: 0; list-style: none; }
+.party-awards li { display: flex; align-items: center; gap: .35rem; }
+.party-awards li span { color: #ffd27f; font-weight: 700; }
+
+@keyframes party-fade { from { opacity: 0; } }
+@keyframes party-rise { from { opacity: 0; transform: translateY(3rem) scale(.9); } }
+@keyframes party-slide { from { opacity: 0; transform: translate(-50%, 1.5rem); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .opening-dots span, .party-podium, .party-step, .party-awards { animation: none; }
+}

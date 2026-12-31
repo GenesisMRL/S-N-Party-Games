@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  DEADSHIFT_TEAM_NAME_LENGTH, GAMES, LANGUAGES, LANGUAGE_LABELS, TOWER_TEAM_COLORS,
+  DEADSHIFT_TEAM_NAME_LENGTH, GAMES, LANGUAGES, LANGUAGE_LABELS, TOWER_TEAM_COLORS, TOWER_TEAM_SYMBOLS,
   localizeServerError, paranormalSetupError, towerSetupValid, t,
   type Language, type Result, type RoomState, type TowerTeamCount,
 } from '@sn-party-games/shared';
@@ -104,7 +104,7 @@ export function TvRemote() {
         <div className="tb-mode-options">{([0, 2, 3, 4] as TowerTeamCount[]).map((count) => <button key={count} type="button" className={`btn ${room.towerSetup.teamCount === count ? 'primary' : ''}`} aria-pressed={room.towerSetup.teamCount === count} onClick={() => socket.emit('tv:set-tower-mode', count, done)}>{count === 0 ? t(lang, 'tbFree') : t(lang, 'tbTeams', { count })}</button>)}</div>
         {room.towerSetup.teamCount > 0 && <><p>{t(lang, 'tbChooseTeam')}</p><ul>{room.players.map((player) => {
           const team = room.towerSetup.teams[player.id];
-          return <li key={player.id} style={{ color: team === undefined ? undefined : TOWER_TEAM_COLORS[team] }}>{player.name} · {team === undefined ? '—' : t(lang, 'tbTeam', { number: team + 1 })}</li>;
+          return <li key={player.id} style={{ color: team === undefined ? undefined : TOWER_TEAM_COLORS[team] }}>{player.name} · {team === undefined ? '—' : `${TOWER_TEAM_SYMBOLS[team]} ${t(lang, 'tbTeam', { number: team + 1 })}`}</li>;
         })}</ul>{!towerReady && <p className="error">{t(lang, 'tbTeamsNeeded')}</p>}</>}
       </section>}
       <button type="button" className="btn primary start" disabled={!connected || !canStart} onClick={start}>{selected ? t(lang, 'startGame', { name: selected.name }) : t(lang, 'pickGameToStart')}</button>

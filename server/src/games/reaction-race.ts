@@ -5,6 +5,56 @@ const WAIT_RANGE_MS = 3000;
 export const REACTION_WINDOW_MS = 2000;
 const RESULT_MS = 1800;
 export const FALSE_START_PENALTY = 6;
+/** Hard ceiling on how far back a client-reported press time may move a reaction. */
+export const MAX_COMPENSATION_MS = 200;
+/** Slack added to the measured round trip before a press time claim is capped. */
+export const COMPENSATION_TOLERANCE_MS = 30;
+const RTT_SAMPLE_GAP_MS = 1000;
+const RTT_SAMPLES = 8;
+
+/**
+ * Server-measured round-trip estimate for one socket. Clients send clock-sync pings
+ * back to back; the gap between acknowledging one ping and receiving the next is a
+ * round trip measured entirely on the server clock, so clients cannot shrink it.
+ */
+export class ReactionClock {
+  private lastAckAt: number | null = null;
+  private samples: number[] = [];
+
+  constructor(private readonly now = Date.now) {}
+
+  /** Records a ping and returns the server time to acknowledge it with. */
+  sync(): number {
+    const now = this.now();
+    if (this.lastAckAt !== null) {
+      const rtt = now - this.lastAckAt;
+      if (rtt >= 0 && rtt <= RTT_SAMPLE_GAP_MS) {
+        this.samples.push(rtt);
+        if (this.samples.length > RTT_SAMPLES) this.samples.shift();
+      }
+    }
+    this.lastAckAt = now;
+    return now;
+  }
+
+  rttEstimate(): number | null {
+    return this.samples.length ? Math.min(...this.samples) : null;
+  }
+
+  /** How far before arrival a press time claim may be trusted. */
+  compensationMs(): number {
+    const rtt = this.rttEstimate();
+    return rtt === null ? 0 : Math.min(MAX_COMPENSATION_MS, rtt + COMPENSATION_TOLERANCE_MS);
+  }
+}
+
+export const reactionClocks = new WeakMap<object, ReactionClock>();
+
+export function reactionClockFor(socket: object): ReactionClock {
+  let clock = reactionClocks.get(socket);
+  if (!clock) reactionClocks.set(socket, clock = new ReactionClock());
+  return clock;
+}
 
 export class ReactionRace {
   private racers: ReactionRacer[];
@@ -18,6 +68,7 @@ export class ReactionRace {
   private paused = false;
   private pausedAt = 0;
   private remaining: number | null = null;
+  private resumedAt = -Infinity;
 
   constructor(
     players: Pick<Player, 'id' | 'name'>[],
@@ -34,7 +85,11 @@ export class ReactionRace {
     if (this.round === 0) this.beginRound();
   }
 
-  press(playerId: string, round: number): string | null {
+  /**
+   * `pressedAt` is the client's press time already converted to server time. It is
+   * trusted only within `compensationMs` (capped at MAX_COMPENSATION_MS) before arrival.
+   */
+  press(playerId: string, round: number, pressedAt?: number, compensationMs = 0): string | null {
     if (this.paused) return 'Game is paused.';
     if (round !== this.round) return 'That prompt has already ended.';
     if (this.stage !== 'waiting' && this.stage !== 'signal') return 'Wait for the next prompt.';
@@ -42,14 +97,18 @@ export class ReactionRace {
     if (!racer) return 'You are not in the race.';
     if (racer.status !== 'waiting') return 'You already reacted to this prompt.';
 
-    if (this.stage === 'waiting') {
+    const pressTime = this.effectiveTime(pressedAt, compensationMs);
+    if (this.stage === 'waiting' || pressTime < this.signalAt) {
       racer.status = 'early';
+      racer.reactionMs = null;
       racer.movement = -Math.min(FALSE_START_PENALTY, racer.distance);
       racer.distance += racer.movement;
     } else {
-      const elapsed = Math.max(0, this.now() - this.signalAt);
+      const elapsed = pressTime - this.signalAt;
       if (elapsed >= REACTION_WINDOW_MS) {
-        this.finishRound();
+        racer.status = 'missed';
+        if (this.allDone()) this.finishRound();
+        else this.onChange();
         return 'Too late for this prompt.';
       }
       racer.status = 'reacted';
@@ -86,7 +145,8 @@ export class ReactionRace {
       if (this.timer) clearTimeout(this.timer);
       this.timer = null;
     } else {
-      if (this.stage === 'signal') this.signalAt += this.now() - this.pausedAt;
+      this.resumedAt = this.now();
+      if (this.stage === 'signal') this.signalAt += this.resumedAt - this.pausedAt;
       if (this.remaining !== null && this.scheduled) {
         const remaining = this.remaining;
         const callback = this.scheduled;
@@ -124,7 +184,8 @@ export class ReactionRace {
   private showSignal(): void {
     this.stage = 'signal';
     this.signalAt = this.now();
-    this.schedule(REACTION_WINDOW_MS, () => this.finishRound());
+    // Keep the prompt open briefly so compensated presses still in flight can land.
+    this.schedule(REACTION_WINDOW_MS + MAX_COMPENSATION_MS, () => this.finishRound());
     this.onChange();
   }
 
@@ -140,6 +201,15 @@ export class ReactionRace {
     this.clearTimer();
     this.stage = 'finished';
     this.onChange();
+  }
+
+  private effectiveTime(pressedAt: number | undefined, compensationMs: number): number {
+    const arrival = this.now();
+    if (typeof pressedAt !== 'number' || !Number.isFinite(pressedAt)) return arrival;
+    const allowance = Number.isFinite(compensationMs) ? Math.min(MAX_COMPENSATION_MS, Math.max(0, compensationMs)) : 0;
+    const claimed = Math.min(arrival, Math.max(arrival - allowance, Math.round(pressedAt)));
+    // Time spent paused never counts, so claims cannot reach back across a pause.
+    return Math.max(claimed, Math.min(arrival, this.resumedAt));
   }
 
   private allDone(): boolean {

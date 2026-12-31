@@ -4,6 +4,7 @@ import { type DeadshiftView, type Language, type Player, type RoomTheme } from '
 import { characterLook } from './Character';
 import { clearDistrict, createDistrict, weatheredRoad } from './deadshift-district';
 import { DeadshiftTacticalMap } from './DeadshiftTacticalMap';
+import { createQualityGovernor } from '../lib/renderQuality';
 
 const COLORS = ['#62d1e8', '#f4b65d', '#a8dd79', '#ed7e95', '#bd99ec', '#e9da75', '#75dbc1', '#f29267'];
 
@@ -43,6 +44,8 @@ class Arena {
   private latest: { view: DeadshiftView; players: Player[] } | null = null;
   private observer: ResizeObserver;
   contextLost = false;
+  // Frames follow state updates, so the governor is fed the CPU cost of rebuilding and drawing each one.
+  private quality = createQualityGovernor({ downMs: 14, upMs: 5, onChange: () => this.render() });
   private ambient = new THREE.HemisphereLight('#a9c5be', '#29231c', 1.8);
   private keyLight = new THREE.DirectionalLight('#c3d6c6', 2);
   private fog = new THREE.FogExp2('#101817', 0.00016);
@@ -81,7 +84,7 @@ class Arena {
   private shadowShape = this.geometry(new THREE.CircleGeometry(.5, 16).rotateX(-Math.PI / 2));
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.quality.tier !== 'low' });
     this.resources.push(this.shadow);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.16;
@@ -238,6 +241,8 @@ class Arena {
       this.dressDistrict(this.ground, view);
     }
 
+    const started = performance.now();
+    const lowQuality = this.quality.tier === 'low';
     this.objects.clear();
     this.meshIndex = 0;
     this.groupIndex = 0;
@@ -357,7 +362,7 @@ class Arena {
       const life = 1 - impact.remainingMs / 450;
       if (blood) this.mesh(this.objects, this.sphere, this.materials.blood, impact.x, .85, impact.y, 13 * (1 - life * .4), .45, 9);
       if (this.reducedMotion.matches) continue;
-      for (let i = 0; i < (blood ? 6 : 4); i++) {
+      for (let i = 0; i < (blood ? 6 : 4) / (lowQuality ? 2 : 1); i++) {
         const angle = impact.id * 2.4 + i * 2.399;
         const distance = life * (22 + i * 4);
         const size = Math.max(.18, (blood ? 2.6 : 1.8) * (1 - life));
@@ -373,7 +378,7 @@ class Arena {
       if (this.reducedMotion.matches) continue;
       const flash = Math.max(18, (1 - life) * 142);
       this.mesh(this.objects, this.lightPool, this.pool, explosion.x, 4, explosion.y, flash, 1, flash);
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < (lowQuality ? 4 : 8); i++) {
         const angle = i * 2.4;
         const distance = life * (36 + (i * 17) % 102);
         const size = (5 + i % 4 * 2) * Math.sin(life * Math.PI);
@@ -384,6 +389,7 @@ class Arena {
     }
     this.buildingFrame = false;
     this.render();
+    this.quality.sample(performance.now() - started);
   }
 
   private render(): void {
@@ -391,7 +397,7 @@ class Arena {
     const { view } = this.latest;
     const width = Math.max(1, this.canvas.clientWidth), height = Math.max(1, this.canvas.clientHeight);
     fitArenaCamera(this.camera, view.players.filter((p) => p.connected), view.map.spawn, width / height);
-    const ratio = Math.min(window.devicePixelRatio || 1, 1.5, 1920 / width, 1080 / height);
+    const ratio = this.quality.pixelRatio(Math.min(1.5, 1920 / width, 1080 / height));
     if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
     if (this.canvas.width !== Math.floor(width * ratio) || this.canvas.height !== Math.floor(height * ratio)) {
       this.renderer.setSize(width, height, false);
@@ -400,6 +406,7 @@ class Arena {
   }
 
   dispose(): void {
+    this.quality.dispose();
     this.observer.disconnect();
     clearDistrict(this.ground);
     for (const label of this.labels.values()) { label.sprite.material.dispose(); label.texture.dispose(); }

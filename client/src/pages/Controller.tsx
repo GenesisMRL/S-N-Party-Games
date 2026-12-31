@@ -1,15 +1,19 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { GAMES, MAX_NAME_LENGTH, TOWER_TEAM_COLORS, localizeServerError, t, type DoodleAction, type DoodlePrivateView, type ParanormalAction, type ParanormalPrivateView, type Result, type RoomPreview, type RoomState } from '@sn-party-games/shared';
+import { GAMES, MAX_NAME_LENGTH, TOWER_TEAM_COLORS, TOWER_TEAM_SYMBOLS, localizeServerError, t, type DoodleAction, type DoodlePrivateView, type ParanormalAction, type ParanormalPrivateView, type Result, type RoomPreview, type RoomState } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
 import { useRoomTheme } from '../lib/roomTheme';
-import { TriviaRoyaleController, type TriviaAction } from '../games/TriviaRoyaleController';
-import { ParanormalController } from '../games/ParanormalController';
-import { DoodleController } from '../games/DoodleController';
-import { DeadshiftController } from '../games/DeadshiftController';
-import { GunrunnersController } from '../games/GunrunnersController';
-import { TowerBlastersController } from '../games/TowerBlastersController';
-import { ReactionRaceController } from '../games/ReactionRace';
+import type { TriviaAction } from '../games/TriviaRoyaleController';
+import { useControllerHaptics } from '../games/useHaptics';
+
+// Each game's controller loads only when that game starts.
+const TriviaRoyaleController = lazy(() => import('../games/TriviaRoyaleController').then((module) => ({ default: module.TriviaRoyaleController })));
+const ParanormalController = lazy(() => import('../games/ParanormalController').then((module) => ({ default: module.ParanormalController })));
+const DoodleController = lazy(() => import('../games/DoodleController').then((module) => ({ default: module.DoodleController })));
+const DeadshiftController = lazy(() => import('../games/DeadshiftController').then((module) => ({ default: module.DeadshiftController })));
+const GunrunnersController = lazy(() => import('../games/GunrunnersController').then((module) => ({ default: module.GunrunnersController })));
+const TowerBlastersController = lazy(() => import('../games/TowerBlastersController').then((module) => ({ default: module.TowerBlastersController })));
+const ReactionRaceController = lazy(() => import('../games/ReactionRace').then((module) => ({ default: module.ReactionRaceController })));
 
 const NAME_STORAGE_KEY = 'sn-party-games:player-name';
 const RESUME_TOKEN_PREFIX = 'sn-party-games:resume:';
@@ -28,6 +32,7 @@ export function Controller() {
   const [closedReason, setClosedReason] = useState<string | null>(null);
   const [connected, setConnected] = useState(socket.connected);
   useRoomTheme(room?.theme ?? preview?.theme);
+  useControllerHaptics(room, playerId, secret, doodleSecret);
   const lang = room?.language ?? preview?.language ?? 'en';
   const languageRef = useRef(lang);
   languageRef.current = lang;
@@ -222,41 +227,45 @@ export function Controller() {
     </main>;
   }
 
+  const selectedGame = GAMES.find((game) => game.id === room.selectedGameId);
+  const reconnecting = !connected && <p className="error" role="status">
+    {room.phase === 'playing' && selectedGame ? t(lang, 'reconnectingTo', { game: selectedGame.name }) : t(lang, 'reconnecting')}
+  </p>;
+  const loading = <p className="muted controller-loading" aria-busy="true">{selectedGame?.name}</p>;
+
   if (room.phase === 'playing' && room.deadshift) {
     return <main className="mobile-controller ds-controller-main">
-      {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
-      <DeadshiftController playerId={playerId} view={room.deadshift} language={lang} />
+      {reconnecting}
+      <Suspense fallback={loading}><DeadshiftController playerId={playerId} view={room.deadshift} language={lang} /></Suspense>
     </main>;
   }
 
   if (room.phase === 'playing' && room.gunrunners) {
     return <main className="mobile-controller gr-controller-main">
-      {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
-      <GunrunnersController playerId={playerId} view={room.gunrunners} language={lang} />
+      {reconnecting}
+      <Suspense fallback={loading}><GunrunnersController playerId={playerId} view={room.gunrunners} language={lang} /></Suspense>
     </main>;
   }
 
   if (room.phase === 'playing' && room.tower) {
     return <main className="mobile-controller tb-controller-main">
-      {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
-      <TowerBlastersController playerId={playerId} view={room.tower} language={lang} />
+      {reconnecting}
+      <Suspense fallback={loading}><TowerBlastersController playerId={playerId} view={room.tower} language={lang} /></Suspense>
     </main>;
   }
 
   if (room.phase === 'playing' && room.reactionRace) {
     return <main className="mobile-controller">
-      {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
-      <ReactionRaceController playerId={playerId} view={room.reactionRace} language={lang} connected={connected} />
+      {reconnecting}
+      <Suspense fallback={loading}><ReactionRaceController playerId={playerId} view={room.reactionRace} language={lang} connected={connected} /></Suspense>
     </main>;
   }
 
-  const selectedGame = GAMES.find((game) => game.id === room.selectedGameId);
-
   return (
     <main className="mobile-controller controller center">
-      {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
+      {reconnecting}
       {room.phase === 'playing' ? (
-        room.paranormal ? (
+        <Suspense fallback={loading}>{room.paranormal ? (
           <ParanormalController
             playerId={playerId}
             players={room.players}
@@ -288,7 +297,7 @@ export function Controller() {
             <h1>{selectedGame?.name}</h1>
             <p className="muted">{t(lang, 'notBuilt')}</p>
           </>
-        )
+        )}</Suspense>
       ) : (
         <>
           <p className="eyebrow">{t(lang, 'youreIn', { name: room.players.find((p) => p.id === playerId)?.name ?? '' })}</p>
@@ -302,7 +311,7 @@ export function Controller() {
                   style={{ borderColor: TOWER_TEAM_COLORS[team] }}
                   aria-pressed={room.towerSetup.teams[playerId] === team}
                   onClick={() => socket.emit('player:tower-team', team, (result) => setError(result.ok ? null : localizeServerError(lang, result.error)))}>
-                  {t(lang, 'tbTeam', { number: team + 1 })}
+                  <span aria-hidden="true">{TOWER_TEAM_SYMBOLS[team]}</span> {t(lang, 'tbTeam', { number: team + 1 })}
                 </button>
               ))}
             </div>

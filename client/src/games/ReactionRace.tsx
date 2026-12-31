@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import {
   REACTION_RACE_DISTANCE, localizeServerError, t,
   type Language, type Player, type ReactionRacer, type ReactionRaceView, type ReactionScenario, type TranslationKey,
@@ -14,6 +14,62 @@ const SCENARIOS: Record<ReactionScenario, { title: TranslationKey; waiting: Tran
   shift: { title: 'rrShift', waiting: 'rrWaitShift', cue: 'rrCueShift' },
   dodge: { title: 'rrDodge', waiting: 'rrWaitDodge', cue: 'rrCueDodge' },
 };
+
+const SYNC_BURST = 5;
+const SYNC_REFRESH_BURST = 3;
+const SYNC_INTERVAL_MS = 10000;
+const SYNC_KEEP = 12;
+const SYNC_BEST = 3;
+
+interface ClockSample { rtt: number; offset: number }
+
+/**
+ * Estimates the offset from this phone's performance.now() to the server's clock.
+ * Pings are sent back to back (the server measures round trips from that spacing),
+ * and the offset is the median of the lowest-RTT samples, which are least skewed by
+ * queuing delays.
+ */
+function useServerClock(enabled: boolean) {
+  const offset = useRef<number | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let disposed = false;
+    let running = false;
+    const samples: ClockSample[] = [];
+    const ping = () => new Promise<ClockSample | null>((resolve) => {
+      const sentAt = performance.now();
+      socket.timeout(1000).emit('player:clock-sync', sentAt, (err, serverNow) => {
+        const receivedAt = performance.now();
+        if (err || typeof serverNow !== 'number' || !Number.isFinite(serverNow)) return resolve(null);
+        resolve({ rtt: receivedAt - sentAt, offset: serverNow - (sentAt + receivedAt) / 2 });
+      });
+    });
+    const burst = async (count: number) => {
+      if (running || !socket.connected) return;
+      running = true;
+      try {
+        for (let i = 0; i < count && !disposed; i++) {
+          const sample = await ping();
+          if (!sample) break;
+          samples.push(sample);
+          if (samples.length > SYNC_KEEP) samples.shift();
+        }
+        const best = [...samples].sort((a, b) => a.rtt - b.rtt).slice(0, SYNC_BEST).map((sample) => sample.offset).sort((a, b) => a - b);
+        if (best.length && !disposed) offset.current = best[Math.floor(best.length / 2)];
+      } finally { running = false; }
+    };
+    const resync = () => { samples.length = 0; void burst(SYNC_BURST); };
+    void burst(SYNC_BURST);
+    const interval = setInterval(() => void burst(SYNC_REFRESH_BURST), SYNC_INTERVAL_MS);
+    socket.on('connect', resync);
+    return () => {
+      disposed = true;
+      clearInterval(interval);
+      socket.off('connect', resync);
+    };
+  }, [enabled]);
+  return offset;
+}
 
 function racerStatus(racer: ReactionRacer, lang: Language): string {
   if (!racer.connected) return t(lang, 'rrDisconnected');
@@ -148,6 +204,7 @@ export function ReactionRaceController({ view, playerId, language: lang, connect
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { setPending(false); setError(null); }, [view.round]);
+  const clockOffset = useServerClock(connected && view.stage !== 'finished');
   const racer = view.racers.find((entry) => entry.id === playerId);
   if (!racer) return null;
   const scenario = SCENARIOS[view.scenario];
@@ -157,11 +214,16 @@ export function ReactionRaceController({ view, playerId, language: lang, connect
     ? winner ? t(lang, 'rrWinner', { name: winner.name }) : t(lang, 'rrNoWinner')
     : racerStatus(racer, lang) || (view.stage === 'signal' ? t(lang, scenario.cue) : view.stage === 'result' ? t(lang, 'rrNext') : t(lang, scenario.waiting));
 
-  function press() {
+  function press(event: MouseEvent) {
+    // Event timestamps share performance.now()'s time origin and mark the actual tap.
+    const now = performance.now();
+    const tappedAt = event.timeStamp > 0 && event.timeStamp <= now && now - event.timeStamp < 1000 ? event.timeStamp : now;
     if (!canPress) return;
     setPending(true);
     setError(null);
-    socket.timeout(4000).emit('player:reaction', { round: view.round }, (err, result) => {
+    const offset = clockOffset.current;
+    const payload = offset === null ? { round: view.round } : { round: view.round, pressedAt: Math.round(tappedAt + offset) };
+    socket.timeout(4000).emit('player:reaction', payload, (err, result) => {
       setPending(false);
       if (err) setError(t(lang, 'connectionExpired'));
       else if (!result.ok) setError(localizeServerError(lang, result.error));

@@ -10,6 +10,7 @@ import {
   paranormalSetupError,
   towerSetupValid,
   TOWER_TEAM_COLORS,
+  TOWER_TEAM_SYMBOLS,
   type TowerTeamCount,
   t,
   type Language,
@@ -17,19 +18,37 @@ import {
 } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
 import { RoomThemeButton, useRoomTheme } from '../lib/roomTheme';
-import { TriviaRoyaleTv } from '../games/TriviaRoyaleTv';
 import { Character } from '../games/Character';
-import { ParanormalLobbySetup, ParanormalTv } from '../games/ParanormalTv';
-import { DoodleTv } from '../games/DoodleTv';
-import { GunrunnersTv } from '../games/GunrunnersTv';
-import { TowerBlastersTv } from '../games/TowerBlastersTv';
 import { PauseContext } from '../games/useCountdown';
-import { ReactionRaceTv } from '../games/ReactionRace';
-import { GameAudio } from '../games/GameAudio';
+import { GameAudio, doodleAudioCue, paranormalAudioCue } from '../games/GameAudio';
+import { PartyAwards, SessionScoreboard } from './SessionScoreboard';
+import './hub.css';
 
+// Each game's TV view loads only when that game starts.
+const TriviaRoyaleTv = lazy(() => import('../games/TriviaRoyaleTv').then((module) => ({ default: module.TriviaRoyaleTv })));
+const ParanormalTv = lazy(() => import('../games/ParanormalTv').then((module) => ({ default: module.ParanormalTv })));
+const ParanormalLobbySetup = lazy(() => import('../games/ParanormalTv').then((module) => ({ default: module.ParanormalLobbySetup })));
+const DoodleTv = lazy(() => import('../games/DoodleTv').then((module) => ({ default: module.DoodleTv })));
+const GunrunnersTv = lazy(() => import('../games/GunrunnersTv').then((module) => ({ default: module.GunrunnersTv })));
+const TowerBlastersTv = lazy(() => import('../games/TowerBlastersTv').then((module) => ({ default: module.TowerBlastersTv })));
+const ReactionRaceTv = lazy(() => import('../games/ReactionRace').then((module) => ({ default: module.ReactionRaceTv })));
 const DeadshiftTv = lazy(() => import('../games/DeadshiftTv').then((module) => ({ default: module.DeadshiftTv })));
 const HubBackdrop = lazy(() => import('./HubBackdrop'));
 const HOST_SESSION_KEY = 'sn-party-games:host-resume';
+const TEXT_SIZE_KEY = 'sn-party-games:tv-text';
+
+/** Larger TV text for reading from the sofa. Scales every rem-based size on the page. */
+function useLargeText() {
+  const [large, setLarge] = useState(() => localStorage.getItem(TEXT_SIZE_KEY) === 'large');
+  useEffect(() => {
+    const root = document.documentElement;
+    if (large) root.dataset.textSize = 'large';
+    else delete root.dataset.textSize;
+    localStorage.setItem(TEXT_SIZE_KEY, large ? 'large' : 'normal');
+    return () => { delete root.dataset.textSize; };
+  }, [large]);
+  return [large, setLarge] as const;
+}
 
 export function TvScreen() {
   const [room, setRoom] = useState<RoomState | null>(null);
@@ -41,6 +60,7 @@ export function TvScreen() {
   const [connected, setConnected] = useState(socket.connected);
   const [remoteToken, setRemoteToken] = useState<string | null>(null);
   const [remoteQr, setRemoteQr] = useState<string | null>(null);
+  const [largeText, setLargeText] = useLargeText();
   useRoomTheme(room?.theme);
   const languageRef = useRef<Language>('en');
   if (room) languageRef.current = room.language;
@@ -152,14 +172,22 @@ export function TvScreen() {
 
   if (!room) {
     return (
-      <main className="tv tv-center">
-        <h1>{error ?? t(languageRef.current, 'openingRoom')}</h1>
-        {error && (
-          <button type="button" className="btn primary" onClick={createRoom}>
-            {t(languageRef.current, 'createNewRoom')}
-          </button>
-        )}
-        <Link to="/">{t(languageRef.current, 'backHome')}</Link>
+      <main className="tv tv-center cinematic-hub opening-room">
+        <section className="opening-card" aria-live="polite" aria-busy={!error}>
+          <span className="opening-sun" aria-hidden="true" />
+          <p className="eyebrow">S&amp;N Party Games</p>
+          <h1 className={error ? 'opening-error' : undefined}>{error ?? t(languageRef.current, 'openingRoom')}</h1>
+          {!error && <>
+            <p className="muted">{t(languageRef.current, 'openingRoomHint')}</p>
+            <div className="opening-dots" aria-hidden="true"><span /><span /><span /></div>
+          </>}
+          {error && (
+            <button type="button" className="btn primary" onClick={createRoom}>
+              {t(languageRef.current, 'createNewRoom')}
+            </button>
+          )}
+          <Link className="opening-home" to="/">{t(languageRef.current, 'backHome')}</Link>
+        </section>
       </main>
     );
   }
@@ -212,6 +240,11 @@ export function TvScreen() {
     } : room.gunrunners ? {
       game: 'gunrunners' as const, cue: `${room.gunrunners.stage === 'racing' ? 'go:' : ''}${room.gunrunners.stage}:${Math.ceil(room.gunrunners.countdownMs / 1000)}`,
       actionCount: room.gunrunners.collisionCount,
+    } : room.paranormal ? {
+      game: 'paranormal' as const, cue: paranormalAudioCue(room.paranormal), endsInMs: room.paranormal.endsInMs,
+    } : room.doodle ? {
+      game: 'doodle' as const, cue: doodleAudioCue(room.doodle), endsInMs: room.doodle.endsInMs,
+      actionCount: room.doodle.strokes.length,
     } : room.deadshift ? {
       game: 'deadshift' as const, cue: room.deadshift.explosions.length ? `hit:${room.deadshift.explosions.at(-1)?.id}` :
         `${room.deadshift.stage}:${room.deadshift.round}:${room.deadshift.kills}`,
@@ -219,8 +252,9 @@ export function TvScreen() {
     } : null;
     return (
       <main className={`tv tv-playing${room.gunrunners ? ' gr-tv-shell' : ''}${room.game ? ' trivia-tv-shell' : ''}`}>
-        {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
+        {!connected && <p className="error" role="status">{t(lang, 'reconnectingTo', { game: selectedGame?.name ?? '' })}</p>}
         <PauseContext.Provider value={room.paused}>
+        <Suspense fallback={<div className="tv-center game-loading" aria-busy="true"><p>{selectedGame?.name}</p></div>}>
         {room.paranormal ? (
           <ParanormalTv view={room.paranormal} players={room.players} language={lang} paused={room.paused} />
         ) : room.game ? (
@@ -229,7 +263,7 @@ export function TvScreen() {
         ) : room.doodle ? (
           <DoodleTv view={room.doodle} players={room.players} language={lang} paused={room.paused} />
         ) : room.deadshift ? (
-          <Suspense fallback={<p>{t(lang, 'dsLoading')}</p>}><DeadshiftTv view={room.deadshift} players={room.players} language={lang} theme={room.theme} /></Suspense>
+          <DeadshiftTv view={room.deadshift} players={room.players} language={lang} theme={room.theme} />
         ) : room.gunrunners ? (
           <GunrunnersTv view={room.gunrunners} players={room.players} language={lang} theme={room.theme} />
         ) : room.tower ? (
@@ -243,7 +277,9 @@ export function TvScreen() {
             <p className="muted">{t(lang, 'notBuilt')}</p>
           </div>
         )}
+        </Suspense>
         </PauseContext.Provider>
+        {gameFinished && <PartyAwards session={room.session} players={room.players} language={lang} />}
         {room.paused && <div className="pause-banner" role="status">{t(lang, 'paused')}</div>}
         <div className={`tv-actions${gameFinished ? ' tv-actions-finished' : ''}`}>
           <button type="button" className="btn back-to-lobby" onClick={() => socket.emit('tv:back-to-lobby')}>
@@ -286,6 +322,7 @@ export function TvScreen() {
             </li>
           ))}
         </ul>
+        <SessionScoreboard session={room.session} players={room.players} language={lang} connected={connected} />
 
         <div className="lobby-heading">
           <h2>{t(lang, 'pickGame')}</h2>
@@ -304,6 +341,11 @@ export function TvScreen() {
               ))}
             </div>
             <RoomThemeButton room={room} connected={connected} />
+            <button type="button" className={`btn text-size-toggle${largeText ? ' primary' : ''}`} aria-pressed={largeText}
+              onClick={() => setLargeText(!largeText)}>
+              <span aria-hidden="true">Aa</span> {t(lang, 'largeText')}
+            </button>
+            <GameAudio game="lobby" cue="lobby" paused={false} language={lang} />
           </div>
         </div>
         <div className="game-grid">
@@ -323,7 +365,7 @@ export function TvScreen() {
         </div>
 
         {isParanormal && (
-          <ParanormalLobbySetup specials={room.paranormalSpecials} playerCount={room.players.length} language={lang} />
+          <Suspense fallback={null}><ParanormalLobbySetup specials={room.paranormalSpecials} playerCount={room.players.length} language={lang} /></Suspense>
         )}
 
         {isDeadshift && (
@@ -349,7 +391,7 @@ export function TvScreen() {
               <ul>{room.players.map((player) => {
                 const team = room.towerSetup.teams[player.id];
                 return <li key={player.id} style={{ color: team === undefined ? undefined : TOWER_TEAM_COLORS[team] }}>
-                  {player.name} · {team === undefined ? '—' : t(lang, 'tbTeam', { number: team + 1 })}
+                  {player.name} · {team === undefined ? '—' : `${TOWER_TEAM_SYMBOLS[team]} ${t(lang, 'tbTeam', { number: team + 1 })}`}
                 </li>;
               })}</ul>
               {!towerReady && <p className="error">{t(lang, 'tbTeamsNeeded')}</p>}

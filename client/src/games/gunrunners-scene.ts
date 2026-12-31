@@ -8,6 +8,7 @@ import {
   type GunrunnersHazard, type GunrunnersView, type Player, type RoomTheme,
 } from '@sn-party-games/shared';
 import { characterLook } from './Character';
+import { createQualityGovernor } from '../lib/renderQuality';
 
 const scale = .05;
 const halfRoad = GUNRUNNERS_ROAD_HALF_WIDTH * scale;
@@ -19,9 +20,11 @@ const relative = (position: number, origin: number) =>
     GUNRUNNERS_LAP_LENGTH - GUNRUNNERS_LAP_LENGTH / 2;
 
 export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) {
+  // Renders are driven by state updates, so the governor is fed scheduling latency plus CPU render time.
+  const quality = createQualityGovernor({ downMs: 28, upMs: 14, onChange: () => schedule() });
   let renderer: WebGLRenderer;
   try {
-    renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
+    renderer = new WebGLRenderer({ canvas, antialias: quality.tier !== 'low', powerPreference: 'low-power' });
   } catch (error) {
     console.warn('Gunrunners 3D could not start; using the 2D race views.', error);
     return null;
@@ -217,16 +220,18 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let latest: { view: GunrunnersView; players: Player[]; theme: RoomTheme } | undefined;
   let frame = 0;
+  let requestedAt = 0;
   let lost = false;
 
   function render() {
     frame = 0;
     if (!latest || lost || document.hidden) return;
+    const lowQuality = quality.tier === 'low';
     const { view, players, theme } = latest;
     const width = grid.clientWidth;
     const height = grid.clientHeight;
     if (!width || !height) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, 1.25, 1600 / width, 900 / height);
+    const ratio = quality.pixelRatio(Math.min(1.25, 1600 / width, 900 / height));
     if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)) {
       renderer.setPixelRatio(ratio);
       renderer.setSize(width, height, false);
@@ -333,7 +338,7 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
           flame.scale.z = reduced ? .6 : .5 + Math.sin(time * 29 + i) * .22;
         });
         car.dust.forEach((puff, i) => {
-          puff.visible = !reduced && racer.speed > 15 && (offRoad || racer.drifting);
+          puff.visible = !reduced && !lowQuality && racer.speed > 15 && (offRoad || racer.drifting);
           const age = (time * 2.8 + i / car.dust.length) % 1;
           puff.position.set((i % 2 ? 1 : -1) * (1 + age * .43), .24 + age * .3, 1.4 + age * 2.1);
           puff.scale.setScalar(.12 + age * .40);
@@ -351,9 +356,12 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
       renderer.render(scene, camera);
     }
     grid.dataset.sceneReady = 'true';
+    if (requestedAt) quality.sample(performance.now() - requestedAt);
   }
   function schedule() {
-    if (!frame && !lost && !document.hidden) frame = requestAnimationFrame(render);
+    if (frame || lost || document.hidden) return;
+    requestedAt = performance.now();
+    frame = requestAnimationFrame(render);
   }
   function lose(event: Event) {
     event.preventDefault();
@@ -375,6 +383,7 @@ export function mountWasteland(grid: HTMLDivElement, canvas: HTMLCanvasElement) 
     },
     dispose() {
       cancelAnimationFrame(frame);
+      quality.dispose();
       delete grid.dataset.sceneReady;
       resize.disconnect();
       grid.removeEventListener('scroll', schedule);

@@ -1,28 +1,80 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 350">
   <defs>
-    <linearGradient id="street" x2="0" y2="100%"><stop stop-color="#425456"/><stop offset="1" stop-color="#1b222a"/></linearGradient>
-    <linearGradient id="walls" x2="0" y2="100%"><stop stop-color="#67777b"/><stop offset="1" stop-color="#303941"/></linearGradient>
-    <radialGradient id="lamp"><stop stop-color="#ffce86" stop-opacity=".85"/><stop offset="1" stop-color="#ffce86" stop-opacity="0"/></radialGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1a1d2a"/><stop offset=".6" stop-color="#14161f"/><stop offset="1" stop-color="#0a0b12"/></linearGradient>
+    <radialGradient id="red" cx=".5" cy=".5" r=".5"><stop stop-color="#ff3b3b" stop-opacity=".75"/><stop offset=".4" stop-color="#d8203a" stop-opacity=".35"/><stop offset="1" stop-color="#7a0f2a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="fire" cx=".5" cy=".5" r=".5"><stop stop-color="#ffd27a" stop-opacity=".9"/><stop offset=".35" stop-color="#ff7a3a" stop-opacity=".45"/><stop offset="1" stop-color="#ff5a2a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="cone" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#fff4d8" stop-opacity=".75"/><stop offset=".55" stop-color="#ffe0b0" stop-opacity=".28"/><stop offset="1" stop-color="#ffd8a0" stop-opacity="0"/></linearGradient>
+    <linearGradient id="roof" x2="0" y2="1"><stop stop-color="#262a3c"/><stop offset="1" stop-color="#151724"/></linearGradient>
+    <linearGradient id="car" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5a6274"/><stop offset=".5" stop-color="#2c3140"/><stop offset="1" stop-color="#14161f"/></linearGradient>
+    <radialGradient id="vig" cx=".66" cy=".5" r=".75"><stop offset=".5" stop-color="#040509" stop-opacity="0"/><stop offset="1" stop-color="#040509" stop-opacity=".88"/></radialGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="grain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 .92 0 0 0 0 .85 .45 0 0 0 -.14"/></filter>
+    <g id="z"><ellipse cx="5" cy="8" rx="12" ry="6" fill="#000" opacity=".45" stroke="none"/><path d="M-13 3c0-10 26-10 26 0 0 5-26 5-26 0z"/><path d="M-11 0l-4-17 1-5 4 3 2 17zM10 0l3-18-2-5-4 4-1 17z"/><circle cy="-1" r="6.5" fill="#4a5442"/><path d="M-4-5a6 6 0 0 1 8 0" stroke="#b8c89a" fill="none" stroke-width="1.4"/></g>
   </defs>
-  <path fill="url(#street)" d="M0 0h640v360H0z"/>
-  <path fill="#819398" opacity=".34" d="M0 99h44V60h60V86h48V44h89v31h53V29h80v65h32V68h80v25h50V40h82v55h22v52H0z"/>
-  <path fill="#4a5355" d="m248 360 154-222h68l156 222Z"/>
-  <path fill="none" stroke="#a9a078" stroke-width="3" stroke-dasharray="14 12" d="m435 359-1-219"/>
-  <path fill="#243139" d="m0 112 157-42 119 23 22 107-44 66L0 296Zm640-61-119 26-30 114 149 80Z"/>
-  <path fill="url(#walls)" d="m0 112 157-42 119 23-38 24L0 157Zm640-61-119 26 20 29 99-21Z"/>
-  <path fill="#d59968" d="M57 166l33-6v15l-33 6zm54-10 33-6v15l-33 6zm53-9 33-6v15l-33 6zm386-20 40 7v15l-40-7z"/>
-  <path fill="#242b2c" d="m366 141 104 1 11 20-124-2z"/>
-  <path stroke="#b48b60" stroke-width="5" stroke-dasharray="12 9" d="m362 154 116 2"/>
-  <path stroke="#182128" stroke-width="5" d="M329 269v-83h24m185 74v-99h-23"/>
-  <ellipse cx="357" cy="200" rx="74" ry="55" fill="url(#lamp)"/>
-  <ellipse cx="509" cy="180" rx="65" ry="51" fill="url(#lamp)"/>
-  <g transform="translate(397 227)">
-    <path d="m18 108 12-55 47-20 43 23 13 52Z" fill="#242d36" stroke="#94a7a5" stroke-width="3"/>
-    <path d="m45 94 5-44 34-4 23 8 4 41Z" fill="#506967"/>
-    <path d="m52 18 18-14 28 9 10 21-14 13-38-6Z" fill="#303e46" stroke="#8b9b98" stroke-width="4"/>
-    <path d="m64 27 33-3-3 10-29 1Z" fill="#a2c6c2"/>
-    <path d="m99 83 21-23 27-48 12 4-20 50-30 33Z" fill="#151c23" stroke="#a09a80" stroke-width="3"/>
+  <rect width="800" height="350" fill="url(#road)"/>
+  <!-- sidewalks & buildings (angled top-down) -->
+  <path d="M0 0h360L250 350H0z" fill="#11131c"/>
+  <path d="M360 0h14L264 350h-14z" fill="#2a2e3e"/>
+  <path d="M0 0h300L180 350H0z" fill="url(#roof)"/>
+  <path d="M300 0L180 350" stroke="#4a4f66" stroke-width="2"/>
+  <path d="M60 40h160l-30 90H30zM20 170h130l-34 100H-10z" fill="#1b1e2c" stroke="#2c3044"/>
+  <path d="M800 0v350H770L800 260z" fill="#0e1018"/>
+  <!-- lane markings -->
+  <g fill="#d8b04a" opacity=".55"><path d="M598 0h8l-12 34h-8zM580 56h8l-13 38h-8zM560 116h8l-14 42h-8zM538 182h8l-15 46h-8zM514 252h8l-16 50h-8z"/></g>
+  <path d="M436 0l-118 350M750 0l-30 350" stroke="#e6e0d0" stroke-opacity=".18" stroke-width="3"/>
+  <!-- cracks & stains -->
+  <path d="M470 60l20 18 6 22 18 6M660 300l-20-16-30-4M420 220l18-10 10 14" fill="none" stroke="#06070c" stroke-width="2"/>
+  <ellipse cx="640" cy="120" rx="30" ry="10" fill="#4a0d16" opacity=".55" transform="rotate(-20 640 120)"/>
+  <ellipse cx="560" cy="210" rx="18" ry="7" fill="#4a0d16" opacity=".5"/>
+  <!-- red emergency glow -->
+  <circle cx="720" cy="235" r="150" fill="url(#red)"/>
+  <circle cx="455" cy="70" r="90" fill="url(#red)" opacity=".5"/>
+  <!-- wrecked car -->
+  <g transform="rotate(-28 720 235)">
+    <ellipse cx="726" cy="246" rx="74" ry="36" fill="#000" opacity=".6" filter="url(#blur)"/>
+    <path d="M660 212q-6 24 2 48l14 8h96l10-10q6-26-2-50l-12-8h-96z" fill="url(#car)"/>
+    <path d="M690 216h46l12 6v36l-12 6h-46l-8-8v-32z" fill="#0d0f17"/>
+    <path d="M694 220l40 4M700 262l30-10M712 222l-6 40" stroke="#8fa0c0" stroke-opacity=".5" stroke-width="1.5"/>
+    <path d="M760 210h14l6 10v40l-8 8h-14" fill="none" stroke="#ff8a6a" stroke-width="2" stroke-opacity=".7"/>
+    <path d="M662 214l-4 24 4 22" fill="none" stroke="#ffcf9a" stroke-width="2" stroke-opacity=".5"/>
+    <rect x="712" y="206" width="16" height="6" rx="2" fill="#ff3b3b"/>
+    <rect x="712" y="264" width="16" height="6" rx="2" fill="#3b6bff"/>
   </g>
-  <path d="m456 206-1-15 12-9 11 8 12 18-9 28-14 9-21-19Z" fill="#222e32"/>
-  <path d="m576 205 11-27 21 2 15 24-5 41-44 12-20-24Z" fill="#333531"/>
+  <g fill="#3a3a48" opacity=".35" filter="url(#blur)"><circle cx="690" cy="170" r="18"/><circle cx="700" cy="140" r="24"/><circle cx="718" cy="104" r="28"/></g>
+  <circle cx="680" cy="196" r="30" fill="url(#fire)"/>
+  <circle cx="680" cy="196" r="6" fill="#fff1c4"/>
+  <path d="M676 192l-6-14 10 8 2-12 4 14z" fill="#ffb45a"/>
+  <!-- flashlight cone -->
+  <path d="M501 269L500 -10H800V60z" fill="url(#cone)" filter="url(#blur)" style="mix-blend-mode:screen"/>
+  <path d="M501 269L540 -10H720z" fill="#fff4d8" opacity=".12" filter="url(#blur)"/>
+  <!-- zombies -->
+  <g fill="#0b0c11" stroke="#ff6a5a" stroke-width=".8" stroke-opacity=".55">
+    <use href="#z" transform="translate(600 120) rotate(212) scale(1.45)"/>
+    <use href="#z" transform="translate(668 64) rotate(222) scale(1.35)"/>
+    <use href="#z" transform="translate(556 54) rotate(196) scale(1.3)"/>
+    <use href="#z" transform="translate(744 118) rotate(232) scale(1.45)"/>
+    <use href="#z" transform="translate(625 12) rotate(208) scale(1.25)"/>
+    <use href="#z" transform="translate(404 150) rotate(165) scale(1.35)"/>
+    <use href="#z" transform="translate(770 300) rotate(255) scale(1.3)"/>
+  </g>
+  <g fill="#8fb07a" opacity=".35">
+    
+  </g>
+  
+  <!-- survivor -->
+  <g transform="translate(470 306) rotate(18) scale(1.5)">
+    <ellipse cx="4" cy="8" rx="20" ry="9" fill="#000" opacity=".6"/>
+    <path d="M-16 4c0-14 32-14 32 0 0 8-32 8-32 0z" fill="#2c3a2f"/>
+    <path d="M6-4l4-26h5l-2 26z" fill="#1a1c22"/>
+    <circle cx="0" cy="0" r="8" fill="#3a3024"/>
+    <path d="M-8-2a8 8 0 0 1 16 0" fill="none" stroke="#ffcf9a" stroke-width="2"/>
+    <circle cx="12" cy="-30" r="3.5" fill="#fff8e0"/>
+    <circle cx="12" cy="-30" r="10" fill="#fff4d0" opacity=".35" filter="url(#blur)"/>
+  </g>
+  <!-- muzzle tracer -->
+  <path d="M506 262l80-128" stroke="#ffd27a" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+  <!-- rain/ash -->
+  <g stroke="#c8d0ff" stroke-opacity=".18" stroke-width="1"><path d="M420 30l-6 16M520 140l-6 16M610 240l-6 16M700 40l-6 16M760 180l-6 16M380 260l-6 16M560 300l-6 16M660 150l-6 16"/></g>
+  <rect width="800" height="350" fill="url(#vig)"/>
+  <rect width="800" height="350" filter="url(#grain)" opacity=".6"/>
 </svg>

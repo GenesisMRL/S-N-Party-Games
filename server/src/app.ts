@@ -14,20 +14,41 @@ import {
   PARANORMAL_SPECIALS,
   SOCKET_IO_PATH,
   paranormalSetupError,
+  playerColorIndex,
+  playerMarkIndex,
+  PLAYER_COLORS,
+  PLAYER_MARKS,
   towerSetupValid,
   type ClientToServerEvents,
   type ServerToClientEvents,
 } from './shared.js';
-import { RoomStore, findGame, toRoomState, type Room } from './rooms.js';
+import { RoomStore, findGame, toRoomState, toSnapshot, type Room } from './rooms.js';
+import { deleteRoomSnapshot, loadRoomSnapshot, loadRoomSnapshotByHostToken, saveRoomSnapshot } from './room-persistence.js';
+import { settleSessionScores } from './session-scores.js';
 import { TriviaRoyale } from './games/trivia-royale.js';
 import { ParanormalVillage } from './games/paranormal-village.js';
 import { DoodleDuel } from './games/doodle-duel.js';
 import { DeadShift } from './games/deadshift.js';
 import { Gunrunners } from './games/gunrunners.js';
 import { TowerBlasters } from './games/tower-blasters.js';
-import { ReactionRace } from './games/reaction-race.js';
+import { ReactionRace, reactionClockFor } from './games/reaction-race.js';
 
 type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
+
+/** Random look whose colour and shape differ from everyone already in the room, while there are enough to go round. */
+function uniqueCharacter(players: { character: number }[]): number {
+  const colors = new Set(players.map((player) => playerColorIndex(player.character)));
+  const marks = new Set(players.map((player) => playerMarkIndex(player.character)));
+  let fallback = 0;
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const seed = Math.floor(Math.random() * 0x1000000);
+    if (attempt === 0) fallback = seed;
+    const colorFree = colors.size >= PLAYER_COLORS.length || !colors.has(playerColorIndex(seed));
+    const markFree = marks.size >= PLAYER_MARKS.length || !marks.has(playerMarkIndex(seed));
+    if (colorFree && markFree) return seed;
+  }
+  return fallback;
+}
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(here, '../../client/dist');
@@ -73,8 +94,91 @@ const heartbeat = setInterval(() => {
 heartbeat.unref();
 httpServer.on('close', () => clearInterval(heartbeat));
 
+const PERSIST_DELAY_MS = 300;
+const PERSIST_REFRESH_MS = 60 * 60 * 1000;
+const persistTimers = new Map<string, NodeJS.Timeout>();
+const lastPersisted = new Map<string, { contents: string; at: number }>();
+
+/** Saves the room's lobby state soon, skipping writes when nothing durable changed. */
+function persist(room: Room): void {
+  if (persistTimers.has(room.code)) return;
+  const timer = setTimeout(() => {
+    persistTimers.delete(room.code);
+    if (rooms.get(room.code) !== room) return;
+    const snapshot = toSnapshot(room);
+    const contents = JSON.stringify({ ...snapshot, savedAt: 0 });
+    const previous = lastPersisted.get(room.code);
+    if (previous?.contents === contents && Date.now() - previous.at < PERSIST_REFRESH_MS) return;
+    lastPersisted.set(room.code, { contents, at: Date.now() });
+    saveRoomSnapshot(snapshot).catch((error: unknown) => {
+      lastPersisted.delete(room.code);
+      console.error(`Unable to save room ${room.code}:`, error);
+    });
+  }, PERSIST_DELAY_MS);
+  timer.unref();
+  persistTimers.set(room.code, timer);
+}
+
+/** Adds a just-finished game's results to the party standings. */
+function settle(room: Room): void {
+  if (settleSessionScores(room)) persist(room);
+}
+
 function broadcastState(room: Room): void {
+  settle(room);
+  persist(room);
   io.to(room.code).emit('room:state', toRoomState(room));
+}
+
+/** Finds a live room, or brings one back from its snapshot after a server restart. Restored rooms start in the lobby. */
+async function restoreRoom(load: () => Promise<Room | undefined>, find: () => Room | undefined): Promise<Room | undefined> {
+  try {
+    return find() ?? await load();
+  } catch (error) {
+    console.error('Unable to restore room:', error);
+    return undefined;
+  }
+}
+
+function restoreSnapshot(snapshot: Awaited<ReturnType<typeof loadRoomSnapshot>>): Room | undefined {
+  if (!snapshot) return undefined;
+  const live = rooms.get(snapshot.code);
+  if (live) return live;
+  const room = rooms.restore(snapshot, '');
+  // Phones and the TV must come back within the recovery window, as after a normal disconnect.
+  const cleanup = setTimeout(() => {
+    if (rooms.get(room.code) !== room) return;
+    if (!io.sockets.sockets.get(room.hostId)?.connected) return closeRoom(room, 'The TV screen disconnected.');
+    let changed = false;
+    for (const playerId of [...room.players.keys()]) {
+      if (room.playerSockets.has(playerId)) continue;
+      room.players.delete(playerId);
+      room.playerResumeTokens.delete(playerId);
+      delete room.towerSetup.teams[playerId];
+      changed = true;
+    }
+    if (changed) broadcastState(room);
+  }, RECOVERY_MS);
+  cleanup.unref();
+  return room;
+}
+
+const roomByCode = (code: unknown) => typeof code !== 'string' ? Promise.resolve(undefined) : restoreRoom(
+  async () => restoreSnapshot(await loadRoomSnapshot(code)),
+  () => rooms.get(code),
+);
+
+/** Test hook that simulates a server restart by dropping live rooms but keeping their snapshots. */
+export function forgetLiveRoomsForTesting(): void {
+  for (const timer of persistTimers.values()) clearTimeout(timer);
+  persistTimers.clear();
+  lastPersisted.clear();
+  rooms.clearForTesting();
+}
+
+/** Waits for pending room snapshots, for tests. */
+export async function flushRoomSnapshotsForTesting(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, PERSIST_DELAY_MS + 50));
 }
 
 /** Pushes public state to the room, then each player's secret game views to their own phone. */
@@ -107,6 +211,10 @@ function closeRoom(room: Room, reason: string): void {
   io.socketsLeave(room.code);
   for (const [id, code] of remoteRooms) if (code === room.code) remoteRooms.delete(id);
   rooms.delete(room.code);
+  clearTimeout(persistTimers.get(room.code));
+  persistTimers.delete(room.code);
+  lastPersisted.delete(room.code);
+  deleteRoomSnapshot(room.code, room.hostResumeToken).catch((error: unknown) => console.error(`Unable to delete room ${room.code}:`, error));
 }
 
 io.on('connection', (socket: AppSocket) => {
@@ -143,13 +251,16 @@ io.on('connection', (socket: AppSocket) => {
     if (previous) closeRoom(previous, 'The TV started a new room');
 
     const room = rooms.create(socket.id);
+    persist(room);
     socket.join(room.code);
     ack({ ok: true, data: { ...toRoomState(room), hostResumeToken: room.hostResumeToken } });
     socket.emit('room:state', toRoomState(room));
   });
 
-  socket.on('tv:resume-room', (token, ack) => {
-    const room = typeof token === 'string' ? rooms.findByHostToken(token) : undefined;
+  socket.on('tv:resume-room', async (token, ack) => {
+    const room = typeof token === 'string'
+      ? await restoreRoom(async () => restoreSnapshot(await loadRoomSnapshotByHostToken(token)), () => rooms.findByHostToken(token))
+      : undefined;
     if (!room) return ack({ ok: false, error: 'The room is no longer available.' });
     const hosted = rooms.findHostedBy(socket.id);
     if (remoteRooms.has(socket.id) || rooms.findJoinedBy(socket.id) || (hosted && hosted !== room)) {
@@ -177,11 +288,11 @@ io.on('connection', (socket: AppSocket) => {
     ack({ ok: true, data: room.remoteToken });
   });
 
-  socket.on('remote:join', (payload, ack) => {
+  socket.on('remote:join', async (payload, ack) => {
     if (!payload || typeof payload.code !== 'string' || typeof payload.token !== 'string') {
       return ack({ ok: false, error: 'Invalid remote code.' });
     }
-    const room = rooms.get(payload.code);
+    const room = await roomByCode(payload.code);
     if (!room || payload.token !== room.remoteToken) return ack({ ok: false, error: 'Invalid or expired remote code.' });
     if (rooms.findHostedBy(socket.id) || rooms.findJoinedBy(socket.id) || (remoteRooms.has(socket.id) && remoteRooms.get(socket.id) !== room.code)) {
       return ack({ ok: false, error: 'This connection is already in a room.' });
@@ -249,6 +360,8 @@ io.on('connection', (socket: AppSocket) => {
     if (game.id === 'deadshift' && !room.deadshiftTeam) return;
     if (game.id === 'tower-blasters' && !towerSetupValid(room.towerSetup, [...room.players.keys()])) return;
     room.phase = 'playing';
+    room.sessionSettled = false;
+    room.session.lastAwards = null;
     if (game.id === 'trivia-royale') {
       room.trivia = new TriviaRoyale([...room.players.keys()], room.language, () => broadcastState(room));
       room.trivia.start();
@@ -265,6 +378,7 @@ io.on('connection', (socket: AppSocket) => {
     }
     if (game.id === 'deadshift') {
       room.deadshift = new DeadShift([...room.players.keys()], room.deadshiftTeam, () => {
+        settle(room);
         const state = toRoomState(room);
         const destination = state.deadshift?.stage === 'finished' ? io.to(room.code) : io.volatile.to(room.code);
         destination.emit('room:state', state);
@@ -273,6 +387,7 @@ io.on('connection', (socket: AppSocket) => {
     }
     if (game.id === 'gunrunners') {
       room.gunrunners = new Gunrunners([...room.players.values()], () => {
+        settle(room);
         const state = toRoomState(room);
         const destination = state.gunrunners?.stage === 'finished' ? io.to(room.code) : io.volatile.to(room.code);
         destination.emit('room:state', state);
@@ -281,6 +396,7 @@ io.on('connection', (socket: AppSocket) => {
     }
     if (game.id === 'tower-blasters') {
       room.tower = new TowerBlasters([...room.players.values()], room.towerSetup, () => {
+        settle(room);
         const state = toRoomState(room);
         const destination = state.tower?.stage === 'finished' ? io.to(room.code) : io.volatile.to(room.code);
         destination.emit('room:state', state);
@@ -314,6 +430,15 @@ io.on('connection', (socket: AppSocket) => {
     room.phase = 'lobby';
     room.paused = false;
     broadcastState(room);
+  });
+
+  socket.on('tv:reset-session', (ack) => {
+    const room = controlledRoom();
+    if (!room) return ack({ ok: false, error: 'No room is open.' });
+    if (room.phase !== 'lobby') return ack({ ok: false, error: 'Scores can only be reset in the lobby.' });
+    room.session = { scores: {}, gamesPlayed: 0, lastAwards: null, lastGameId: null };
+    broadcastState(room);
+    ack({ ok: true, data: null });
   });
 
   socket.on('tv:set-paranormal-specials', (specials, ack) => {
@@ -489,12 +614,19 @@ io.on('connection', (socket: AppSocket) => {
     if (!payload || !Number.isInteger(payload.round)) {
       return ack({ ok: false, error: 'Invalid reaction.' });
     }
-    const error = room.reactionRace.press(playerId, payload.round);
+    // Invalid or missing press times fall back to the arrival time inside press().
+    const pressedAt = typeof payload.pressedAt === 'number' && Number.isFinite(payload.pressedAt) ? payload.pressedAt : undefined;
+    const error = room.reactionRace.press(playerId, payload.round, pressedAt, reactionClockFor(socket).compensationMs());
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
-  socket.on('player:preview-room', (roomCode, ack) => {
-    const room = rooms.get(roomCode);
+  socket.on('player:clock-sync', (clientSentAt, ack) => {
+    if (typeof ack !== 'function' || typeof clientSentAt !== 'number' || !Number.isFinite(clientSentAt)) return;
+    ack(reactionClockFor(socket).sync());
+  });
+
+  socket.on('player:preview-room', async (roomCode, ack) => {
+    const room = await roomByCode(roomCode);
     if (!room) return ack({ ok: false, error: t('en', 'joinRoomNotFound') });
     ack({
       ok: true,
@@ -508,9 +640,9 @@ io.on('connection', (socket: AppSocket) => {
     });
   });
 
-  socket.on('player:join', ({ roomCode, name, resumeToken }, ack) => {
+  socket.on('player:join', async ({ roomCode, name, resumeToken }, ack) => {
     if (remoteRooms.has(socket.id) || rooms.findHostedBy(socket.id)) return ack({ ok: false, error: 'This connection is already controlling the TV.' });
-    const room = rooms.get(roomCode);
+    const room = await roomByCode(roomCode);
     if (!room) return ack({ ok: false, error: t('en', 'joinRoomNotFound') });
     const resumedPlayerId = [...room.playerResumeTokens].find(([, token]) => token === resumeToken)?.[0];
     if (room.phase !== 'lobby' && !resumedPlayerId) return ack({ ok: false, error: t(room.language, 'gameAlreadyRunning') });
@@ -536,7 +668,7 @@ io.on('connection', (socket: AppSocket) => {
     }
 
     const playerId = resumedPlayerId ?? randomUUID();
-    const character = resumedPlayer?.character ?? Math.floor(Math.random() * 0x1000000);
+    const character = resumedPlayer?.character ?? uniqueCharacter([...room.players.values()]);
     const token = room.playerResumeTokens.get(playerId) ?? randomBytes(32).toString('base64url');
     room.players.set(playerId, { id: playerId, name: trimmed, character });
     room.playerSockets.set(playerId, socket.id);

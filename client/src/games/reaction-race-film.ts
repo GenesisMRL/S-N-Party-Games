@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type { ReactionRaceView, ReactionScenario } from '@sn-party-games/shared';
 import { makeCircuit } from './reaction-race-circuit';
+import { createQualityGovernor } from '../lib/renderQuality';
 
 export type RaceShot = Pick<ReactionRaceView, 'round' | 'scenario' | 'stage'> & { paused: boolean };
 export interface RaceFilm {
@@ -27,9 +28,11 @@ const MAX_PIXELS = 500_000;
 const FRAME_INTERVAL = 1000 / 30;
 
 export function mountRaceFilm(host: HTMLDivElement, initial: RaceShot, isVisible: boolean): RaceFilm | null {
+  // Frames are capped at 30fps, so judge them against that budget.
+  const quality = createQualityGovernor({ downMs: 42, upMs: 35, onChange: () => applyDensity() });
   const canvas = document.createElement('canvas');
   const context = (() => {
-    try { return canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'low-power' }); }
+    try { return canvas.getContext('webgl2', { alpha: false, antialias: quality.tier !== 'low', powerPreference: 'low-power' }); }
     catch { return null; }
   })();
   if (!context) return null;
@@ -55,11 +58,13 @@ export function mountRaceFilm(host: HTMLDivElement, initial: RaceShot, isVisible
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     lastFrame = undefined;
+    quality.reset();
   }
 
   function dispose() {
     if (disposed) return;
     disposed = true;
+    quality.dispose();
     stopFrames();
     resize?.disconnect();
     motion.removeEventListener('change', refresh);
@@ -179,6 +184,7 @@ export function mountRaceFilm(host: HTMLDivElement, initial: RaceShot, isVisible
     if (!animate()) { stopFrames(); return; }
     try {
       if (lastFrame === undefined || now - lastFrame >= FRAME_INTERVAL - 1) {
+        if (lastFrame !== undefined) quality.sample(now - lastFrame);
         elapsed += lastFrame === undefined ? 0 : Math.min(.075, (now - lastFrame) / 1000);
         lastFrame = now;
         draw();
@@ -187,12 +193,24 @@ export function mountRaceFilm(host: HTMLDivElement, initial: RaceShot, isVisible
     } catch { dispose(); }
   }
 
+  function targetDensity(w: number, h: number) {
+    return quality.pixelRatio(Math.min(1.5, Math.sqrt(MAX_PIXELS / (w * h))));
+  }
+
+  // Quality changes mid-animation only resize the drawing buffer; the running loop keeps going.
+  function applyDensity() {
+    if (!renderer || !width || !height || disposed) return;
+    density = targetDensity(width, height);
+    renderer.setPixelRatio(density);
+    renderer.setSize(width, height, false);
+  }
+
   function refresh() {
     if (!canDraw()) { stopFrames(); return; }
     try {
       const w = host.clientWidth;
       const h = host.clientHeight;
-      const scale = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(MAX_PIXELS / (w * h)));
+      const scale = targetDensity(w, h);
       if (w !== width || h !== height || scale !== density) {
         width = w;
         height = h;

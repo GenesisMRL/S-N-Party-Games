@@ -53,8 +53,9 @@ test('remote starts and pauses a race; player actions and lobby cleanup work', a
     next = stateWhen(tv, (state) => state.reactionRace?.stage === 'signal');
     await next;
     assert.equal((await a.emitWithAck('player:reaction', { round: 1 })).ok, false);
+    for (let i = 0; i < 3; i++) assert.ok(Math.abs(await b.emitWithAck('player:clock-sync', performance.now()) - Date.now()) < 1000);
     next = stateWhen(tv, (state) => state.reactionRace?.stage === 'result');
-    assert.equal((await b.emitWithAck('player:reaction', { round: 1 })).ok, true);
+    assert.equal((await b.emitWithAck('player:reaction', { round: 1, pressedAt: Date.now() })).ok, true);
     const result = await next;
     assert.equal(result.reactionRace?.racers[1].status, 'reacted');
     next = stateWhen(tv, (state) => state.phase === 'lobby');

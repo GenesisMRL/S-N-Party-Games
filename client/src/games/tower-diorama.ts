@@ -6,6 +6,7 @@ import {
 import { TOWER_CELL, TOWER_HEIGHT, TOWER_TEAM_COLORS, TOWER_WIDTH, type Player, type RoomTheme, type TowerView } from '@sn-party-games/shared';
 import { characterLook } from './Character';
 import type { fitTowerCamera } from './tower-camera';
+import { createQualityGovernor } from '../lib/renderQuality';
 
 export function towerCellSolid(terrain: string, col: number, row: number): boolean {
   if (col < 0 || col >= TOWER_WIDTH || row < 0 || row >= TOWER_HEIGHT) return false;
@@ -53,7 +54,9 @@ export function buildTerrainRelief(terrain: string, night: boolean): BufferGeome
 }
 
 export function mountTowerDiorama(canvas: HTMLCanvasElement) {
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+  // Draws follow state updates, so the governor is fed the CPU cost of each draw.
+  const quality = createQualityGovernor({ downMs: 12, upMs: 4, onChange: () => repaint() });
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: quality.tier !== 'low', powerPreference: 'low-power' });
   const scene = new Scene();
   const camera = new OrthographicCamera(0, 1, 0, -1, 1, 500);
   const key = new DirectionalLight('#ffe3b4', 2.45);
@@ -128,10 +131,12 @@ export function mountTowerDiorama(canvas: HTMLCanvasElement) {
   function draw(view: TowerView, players: Player[], theme: RoomTheme, terrain: string, frame: ReturnType<typeof fitTowerCamera>) {
       latest = [view, players, theme, terrain, frame];
       if (document.hidden || renderer.getContext().isContextLost()) return;
+      const started = performance.now();
+      const lowQuality = quality.tier === 'low';
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
       if (!width || !height) return;
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.5, 1920 / width, 1080 / height);
+      const ratio = quality.pixelRatio(Math.min(1.5, 1920 / width, 1080 / height));
       if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
       if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)) renderer.setSize(width, height, false);
       camera.position.set(frame.x, -frame.y, 100);
@@ -192,7 +197,7 @@ export function mountTowerDiorama(canvas: HTMLCanvasElement) {
       } else history = [];
       trail.forEach((mesh, i) => {
         const point = history[i + 1];
-        mesh.visible = !!point && !motion.matches;
+        mesh.visible = !!point && !motion.matches && !(lowQuality && i % 2);
         if (point) mesh.position.set(point.x, -point.y, 8);
       });
       const impact = view.explosion;
@@ -207,7 +212,7 @@ export function mountTowerDiorama(canvas: HTMLCanvasElement) {
         shock.scale.set(radius, radius, 1);
         blast.opacity = motion.matches ? .7 : .85 * (1 - elapsed);
         shards.forEach((chunk, i) => {
-          chunk.visible = !motion.matches;
+          chunk.visible = !motion.matches && !(lowQuality && i % 2);
           const angle = i * 2.4;
           const distance = elapsed * impact.radius * (.45 + i % 4 * .16);
           chunk.position.set(impact.x + Math.cos(angle) * distance, -impact.y + Math.sin(angle) * distance + Math.sin(elapsed * Math.PI) * 16, 11);
@@ -217,10 +222,12 @@ export function mountTowerDiorama(canvas: HTMLCanvasElement) {
       } else shards.forEach((chunk) => { chunk.visible = false; });
       lastBlast = impact;
       renderer.render(scene, camera);
+      quality.sample(performance.now() - started);
   }
   return {
     draw,
     dispose() {
+      quality.dispose();
       observer.disconnect();
       motion.removeEventListener('change', repaint);
       document.removeEventListener('visibilitychange', repaint);

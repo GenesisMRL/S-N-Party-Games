@@ -6,6 +6,7 @@ import {
   type ParanormalRole,
   type RoomState,
   type Player,
+  type SessionStandings,
   type TowerSetup,
 } from './shared.js';
 import type { TriviaRoyale } from './games/trivia-royale.js';
@@ -47,6 +48,31 @@ export interface Room {
   towerSetup: TowerSetup;
   tower: TowerBlasters | null;
   reactionRace: ReactionRace | null;
+  session: SessionStandings;
+  /** Whether the running game's result has already been added to the session standings. */
+  sessionSettled: boolean;
+}
+
+/** Durable lobby state, enough to rebuild a room after a server restart. Running games are not kept. */
+export interface RoomSnapshot {
+  version: 1;
+  savedAt: number;
+  code: string;
+  hostResumeToken: string;
+  remoteToken: string;
+  language: Language;
+  theme: RoomState['theme'];
+  selectedGameId: string | null;
+  paranormalSpecials: ParanormalRole[];
+  deadshiftTeam: string;
+  towerSetup: TowerSetup;
+  players: Player[];
+  playerResumeTokens: [string, string][];
+  session: SessionStandings;
+}
+
+function emptySession(): SessionStandings {
+  return { scores: {}, gamesPlayed: 0, lastAwards: null, lastGameId: null };
 }
 
 export class RoomStore {
@@ -77,7 +103,33 @@ export class RoomStore {
       towerSetup: { teamCount: 0, teams: {} },
       tower: null,
       reactionRace: null,
+      session: emptySession(),
+      sessionSettled: false,
     };
+    this.rooms.set(room.code, room);
+    return room;
+  }
+
+  /** Rebuilds a room in the lobby from a snapshot. Players stay listed until their phones reconnect or time out. */
+  restore(snapshot: RoomSnapshot, hostId: string): Room {
+    const existing = this.rooms.get(snapshot.code);
+    if (existing) return existing;
+    const room = this.create(hostId);
+    this.rooms.delete(room.code);
+    Object.assign(room, {
+      code: snapshot.code,
+      hostResumeToken: snapshot.hostResumeToken,
+      remoteToken: snapshot.remoteToken,
+      language: snapshot.language,
+      theme: snapshot.theme,
+      selectedGameId: snapshot.selectedGameId,
+      paranormalSpecials: [...snapshot.paranormalSpecials],
+      deadshiftTeam: snapshot.deadshiftTeam,
+      towerSetup: { teamCount: snapshot.towerSetup.teamCount, teams: { ...snapshot.towerSetup.teams } },
+      players: new Map(snapshot.players.map((player) => [player.id, { ...player }])),
+      playerResumeTokens: new Map(snapshot.playerResumeTokens),
+      session: { ...emptySession(), ...snapshot.session, scores: { ...snapshot.session.scores } },
+    });
     this.rooms.set(room.code, room);
     return room;
   }
@@ -115,6 +167,10 @@ export class RoomStore {
     this.rooms.delete(code);
   }
 
+  clearForTesting(): void {
+    this.rooms.clear();
+  }
+
   private generateCode(): string {
     let code: string;
     do {
@@ -124,9 +180,29 @@ export class RoomStore {
   }
 }
 
+export function toSnapshot(room: Room): RoomSnapshot {
+  return {
+    version: 1,
+    savedAt: Date.now(),
+    code: room.code,
+    hostResumeToken: room.hostResumeToken,
+    remoteToken: room.remoteToken,
+    language: room.language,
+    theme: room.theme,
+    selectedGameId: room.selectedGameId,
+    paranormalSpecials: [...room.paranormalSpecials],
+    deadshiftTeam: room.deadshiftTeam,
+    towerSetup: { teamCount: room.towerSetup.teamCount, teams: { ...room.towerSetup.teams } },
+    players: [...room.players.values()],
+    playerResumeTokens: [...room.playerResumeTokens],
+    session: { ...room.session, scores: { ...room.session.scores } },
+  };
+}
+
 export function toRoomState(room: Room): RoomState {
   return {
     code: room.code,
+    session: { ...room.session, scores: { ...room.session.scores } },
     players: [...room.players.values()],
     phase: room.phase,
     paused: room.paused,

@@ -6,6 +6,7 @@ import {
 import { coastalHabitat, coastalWildlife, HUB_ISLANDS, islandTerrain } from './hub-island';
 import { beachFires, islandSky } from './hub-lighting';
 import { coastalWater } from './hub-water';
+import { createQualityGovernor, TIER_SHADOW_MAP, type QualityTier } from '../lib/renderQuality';
 
 export default function HubBackdrop({ night = false }: { night?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -13,9 +14,11 @@ export default function HubBackdrop({ night = false }: { night?: boolean }) {
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
+    // The backdrop loop is capped near 30fps, so judge frames against that budget.
+    const quality = createQualityGovernor({ downMs: 42, upMs: 35, onChange: (tier) => applyQuality(tier) });
     let renderer: WebGLRenderer;
     try {
-      renderer = new WebGLRenderer({ canvas: element, alpha: true, antialias: true });
+      renderer = new WebGLRenderer({ canvas: element, alpha: true, antialias: quality.tier !== 'low' });
     } catch (error) {
       console.warn('Island backdrop could not start; using static artwork.', error);
       return;
@@ -36,8 +39,18 @@ export default function HubBackdrop({ night = false }: { night?: boolean }) {
     shadowCamera.left = shadowCamera.bottom = -13;
     shadowCamera.right = shadowCamera.top = 13;
     shadowCamera.far = 47;
-    key.shadow.mapSize.set(1024, 1024);
     key.shadow.normalBias = .045;
+    const shadowQuality = (tier: QualityTier) => {
+      const mapSize = TIER_SHADOW_MAP[tier];
+      key.castShadow = mapSize > 0;
+      if (mapSize && key.shadow.mapSize.x !== mapSize) {
+        key.shadow.map?.dispose();
+        key.shadow.map = null;
+        key.shadow.mapSize.set(mapSize, mapSize);
+      }
+      renderer.shadowMap.needsUpdate = true;
+    };
+    shadowQuality(quality.tier);
     const wildlife = coastalWildlife();
     const water = coastalWater(night);
     const sky = islandSky(night);
@@ -129,12 +142,14 @@ export default function HubBackdrop({ night = false }: { night?: boolean }) {
       frame = requestAnimationFrame(tick);
       if (now - last < 32) return;
       elapsed += last ? Math.min((now - last) / 1000, .1) : 0;
+      if (last) quality.sample(now - last);
       last = now;
       draw();
     };
     const sync = () => {
       cancelAnimationFrame(frame);
       last = 0;
+      quality.reset();
       if (lost || document.hidden) return;
       if (motion.matches) {
         elapsed = 0;
@@ -146,13 +161,17 @@ export default function HubBackdrop({ night = false }: { night?: boolean }) {
     const size = () => {
       const { clientWidth: width, clientHeight: height } = element;
       if (!width || !height || lost) return;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5, 1920 / width, 1080 / height));
+      renderer.setPixelRatio(quality.pixelRatio(Math.min(1.5, 1920 / width, 1080 / height)));
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       draw();
       element.dataset.ready = 'true';
     };
+    function applyQuality(tier: QualityTier) {
+      shadowQuality(tier);
+      size();
+    }
     const contextLost = (event: Event) => {
       event.preventDefault();
       lost = true;
@@ -175,6 +194,7 @@ export default function HubBackdrop({ night = false }: { night?: boolean }) {
     sync();
     return () => {
       cancelAnimationFrame(frame);
+      quality.dispose();
       observer.disconnect();
       motion.removeEventListener('change', sync);
       document.removeEventListener('visibilitychange', sync);

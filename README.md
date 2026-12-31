@@ -23,6 +23,8 @@ npm run dev
 
 When opened on `localhost`, the TV uses the server's LAN address for the join link. Otherwise it uses the address shown in the TV browser. If a local QR code points at the wrong address, check that the TV and phones share a network.
 
+**Rendering quality.** The 3D scenes adapt to the TV browser. By default (auto), the starting quality tier (`high`, `medium` or `low`) is chosen from the device's pixel ratio, CPU cores, memory and screen size. If frames stay slow for about two seconds, the TV steps down a tier; after a long smooth period it may step back up. Lower tiers reduce the render resolution, turn off antialiasing and shadows, and draw fewer particles. To force a tier, open the TV with `?quality=low`, `?quality=medium` or `?quality=high`, for example `http://localhost:5173/tv?quality=low`. The choice is saved in that browser; open `?quality=auto` to return to automatic quality.
+
 ## Deploying to Netlify
 
 1. Import the repository as a new Netlify project on a Free plan. Leave the base and package directories at the repository root; the server entry must be discovered at `netlify/server/index.mts`, not inside the client workspace.
@@ -35,7 +37,7 @@ Netlify Server is in early access and consumes Free-plan credits while running. 
 
 DeadShift scores use a site-wide [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/) store and persist across deploys. Deploy previews and production share that leaderboard; use a separate Netlify project for isolated testing. No storage credentials are needed on Netlify.
 
-Netlify closes WebSocket connections after 30 minutes on the Free plan. The app attempts to recover rooms after a brief interruption, with a 45-second grace period; games continue running during that time. A longer interruption, server restart, or new deploy still ends or removes affected sessions. Netlify also replaces active instances periodically. Recovery is best effort, not a way to restore a room after a server restart.
+Netlify closes WebSocket connections after 30 minutes on the Free plan. The app attempts to recover rooms after a brief interruption, with a 45-second grace period; games continue running during that time. Lobby snapshots (room code, players, theme, language, selected game and party standings) are saved to the `party-rooms` Netlify Blobs store, so after a restart or new deploy the TV and phones can rejoin the same room in the lobby. Games in progress are not saved and return to the lobby. Snapshots expire after 12 hours.
 
 ## Scripts
 
@@ -45,6 +47,8 @@ Netlify closes WebSocket connections after 30 minutes on the Free plan. The app 
 | `npm run build` | Build the client into `client/dist` |
 | `npm start` | Run the server, serving the built client |
 | `npm run typecheck` | Type-check the server and client |
+| `npm test` | Run server and client unit tests, including the WCAG contrast check for both palettes |
+| `npm run test:e2e` | Run the Playwright smoke tests (TV and phones play every small game, settings sync) using the installed Google Chrome; starts `npm run dev` if it isn't running |
 
 ## Cinematic art roadmap
 
@@ -52,7 +56,7 @@ The cinematic passes cover the island landing/TV lobby and all seven games. The 
 
 | Screen or game | Art to produce | Animation and readability to verify |
 | --- | --- | --- |
-| Island hub and TV lobby | Vegetated coastal terrain, lighthouse, wildlife, and textured surf; replace the remaining legacy game cards with key art from each game as it ships | Slow camera orbit along a shallow arc behind the menus; host and join actions, both QR codes, and game selection must stay readable |
+| Island hub and TV lobby | Vegetated coastal terrain, lighthouse, wildlife, and textured surf; illustrated key art for each game card | Slow camera orbit along a shallow arc behind the menus; host and join actions, both QR codes, and game selection must stay readable |
 | Reaction Race | Original open-wheel cars, cockpit detail, floodlit circuit and distinct trackside props | Launch, braking, shifting and dodging; the reaction signal must never wait for the renderer or an animation |
 | Trivia Royale | Original 3D broadcast set with phase-specific cards, wager chips and tower props; podium standings and segmented score towers | Phase and reveal cues, score deltas, and tower impacts; rules, questions, answers and clocks stay in HTML over a static set when WebGL is unavailable |
 | Paranormal Village | Instanced timber cottages, lanterns, a misty village square, illustrated key art and seeded period portraits | Dusk, moonlight, dawn and public loss cues; night steps share one look and the scene never consumes private roles or targets |
@@ -62,6 +66,14 @@ The cinematic passes cover the island landing/TV lobby and all seven games. The 
 | Tower Blasters | Layered rock relief cut from the live terrain, armored figures, shields, and coin models | Shot trails, impact rings, and debris follow server state; the 2D battlefield remains available without WebGL |
 
 For each pass, stage the assets and cue animations against the existing game rules. Keep renderers lazy-loaded on display routes, reuse materials and geometry, default phones to lightweight controls, and provide reduced-motion and non-WebGL fallbacks for new scenes. Verify at 1080p TV and portrait/landscape phone sizes, including maximum player counts and repeated game-to-lobby transitions. Performance targets for the production passes: a 30 fps floor on a representative low-end TV browser and no measurable delay to controller inputs or cue visibility from rendering.
+
+## Party standings
+
+Each finished game awards party points to its top three (3, 2 and 1; tied players share a place). Games with team winners (Paranormal Village, team Tower Blasters) give 3 points to every winner, and DeadShift gives every player 1 point plus 1 for every 5 rounds survived, up to 3. Standings appear in the TV lobby; **End the night** shows the champions' podium and can reset the scores.
+
+## Accessibility
+
+Player colours use a colour-blind-safe palette, and each character carries a shape mark so players can be told apart without colour; Tower Blasters teams also show a symbol. The TV lobby has a **Large text** toggle that scales the interface by 125% and is remembered on that TV. Reduced-motion preferences stop non-essential animation.
 
 ## Adding a mini-game
 
@@ -144,11 +156,11 @@ The race ends when everyone finishes or 45 seconds after the first finisher; unf
 
 Two to twenty players race to 100 distance units through repeating start-light, braking, upshift and hazard-dodging challenges. Watch the full-screen TV cue and tap when its border flashes and the phone button turns red. Faster reactions move the car further, up to 16 units. A tap received before the server opens the cue moves the car back up to 6 units and locks that player out of the current challenge; missed signals do not move the car. The first player to reach the finish wins.
 
-Signals appear after a random delay and stay open for two seconds. Reaction times are measured by the server, so network latency can affect results; a reliable shared network is recommended. The TV remote pauses the race and its timers. Game logic is in [server/src/games/reaction-race.ts](server/src/games/reaction-race.ts).
+Signals appear after a random delay and stay open for two seconds. The server stays authoritative, but compensates for network latency: phones sync their clock with the server and send their tap time, which the server accepts only up to the round trip it measured for that phone plus 30 ms (never more than 200 ms before the tap arrived). Taps without a valid time use their arrival time, and a compensated tap from before the cue counts as a false start. A reliable shared network is still recommended. The TV remote pauses the race and its timers. Game logic is in [server/src/games/reaction-race.ts](server/src/games/reaction-race.ts).
 
 ## Known limitations
 
-- Turn on **Game audio** on the TV to hear original synthesized music and game cues in Reaction Race, Trivia Royale, Tower Blasters, DeadShift, and Gunrunners. Browsers require a click before playing audio; phones do not play duplicate audio.
-
-- Rooms are held in memory and are lost when the server restarts.
+- Game audio (original synthesized music and cues for every game and the lobby) is on by default and starts after the first click on the TV, because browsers block audio until then. The **Game audio** button turns it off and remembers the choice. Phones do not play duplicate audio.
+- Rooms are restored after a server restart only in the lobby. Locally, `npm start`/`npm run dev` save snapshots in `server/data/rooms` (`ROOM_STORAGE=file`; override the folder with `ROOM_STORAGE_PATH`, or use `ROOM_STORAGE=memory` to disable). If no TV returns within 45 seconds of a restore, the room closes.
+- Phone vibration cues (turn starts, damage, results) use the Vibration API, which Android browsers support and iOS Safari does not.
 - Temporary disconnects can recover for up to 45 seconds. Reloading the same TV tab within that window restores the room code, players, paired remote, and current game while the server is still running. A phone that stays disconnected leaves the room; a TV that stays disconnected closes it.

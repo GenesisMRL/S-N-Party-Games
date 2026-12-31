@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  TOWER_CELL, TOWER_GRAVITY, TOWER_HEIGHT, TOWER_TEAM_COLORS, TOWER_WIDTH, t, towerShotSpeed, type Language, type Player, type RoomTheme, type TowerView,
+  TOWER_CELL, TOWER_GRAVITY, TOWER_HEIGHT, TOWER_TEAM_COLORS, TOWER_TEAM_SYMBOLS, TOWER_WIDTH, t, towerShotSpeed, type Language, type Player, type RoomTheme, type TowerView,
 } from '@sn-party-games/shared';
 import { Character, paintCharacter } from './Character';
 import { fitTowerCamera } from './tower-camera';
@@ -212,6 +212,8 @@ export function TowerBlastersTv({ view, players, language: lang, theme }: { view
     <div className="tb-roster">{view.players.map((player, index) => <span key={player.id} className="character-name"
       style={{ borderColor: player.team === null ? TOWER_TEAM_COLORS[index % TOWER_TEAM_COLORS.length] : TOWER_TEAM_COLORS[player.team] }}>
       <Character player={players.find((entry) => entry.id === player.id)} />
+      {player.team !== null && <span className="tb-team-symbol" style={{ color: TOWER_TEAM_COLORS[player.team] }}
+        aria-label={t(lang, 'tbTeam', { number: player.team + 1 })}>{TOWER_TEAM_SYMBOLS[player.team]}</span>}
       <span className="tb-roster-name" title={player.name}>{player.name}</span>
       <span className="tb-roster-stats">{player.alive ? `${player.health} HP · ${player.coins}` : t(lang, 'tbOut')}</span>
     </span>)}</div>
