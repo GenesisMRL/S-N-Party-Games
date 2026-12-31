@@ -120,12 +120,12 @@ export function ReactionRaceTv({ view, players, language: lang, paused }: { view
       <Scene shot={{ round: view.round, scenario: view.scenario, stage: view.stage, paused }} />
       <h1>{heading}</h1>
     </section>
-    <div className="rr-track" style={{ gridTemplateRows: `repeat(${view.racers.length}, minmax(0, 1fr))` }}>
+    <div className="rr-track" data-large-roster={view.racers.length > 10}>
       {view.racers.map((racer) => {
         const progress = racer.distance / REACTION_RACE_DISTANCE * 100;
         const player = players.find((entry) => entry.id === racer.id);
         return <div className={`rr-lane ${racer.connected ? '' : 'disconnected'}`} key={racer.id}>
-          <div className="rr-driver"><strong className="character-name"><Character player={player} />{racer.name}</strong><small>{racerStatus(racer, lang)}</small></div>
+          <div className="rr-driver"><strong className="character-name"><Character player={player} /><span title={racer.name}>{racer.name}</span></strong><small>{racerStatus(racer, lang)}</small></div>
           <div className="rr-road" aria-label={`${racer.name}: ${t(lang, 'rrDistance', { distance: racer.distance, total: REACTION_RACE_DISTANCE })}`}>
             <div className="rr-finish-line" />
             <div className="rr-car-position" style={{ left: `${progress}%`, transform: `translate(-${progress}%, -50%)` }}>

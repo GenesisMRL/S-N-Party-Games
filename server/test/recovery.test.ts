@@ -133,3 +133,49 @@ test('players can resume by token mid-game without changing identity', async () 
     await new Promise<void>((resolve, reject) => httpServer.close((error) => error ? reject(error) : resolve()));
   }
 });
+
+test('a fresh TV connection restores the paused game and retains the paired remote', async () => {
+  httpServer.listen(0, '127.0.0.1');
+  await once(httpServer, 'listening');
+  const address = httpServer.address();
+  if (!address || typeof address === 'string') throw new Error('No test port');
+  const url = `http://127.0.0.1:${address.port}`;
+  const clients = Array.from({ length: 5 }, () => connect(url, { path: SOCKET_IO_PATH, transports: ['websocket'], reconnection: false }));
+  const [tv, first, second, remote, replacement] = clients;
+  try {
+    await Promise.all(clients.map((client) => once(client, 'connect')));
+    const { data: created } = await tv.timeout(2000).emitWithAck('tv:create-room');
+    const { data: remoteToken } = await tv.timeout(2000).emitWithAck('tv:remote-token');
+    const joined = await remote.timeout(2000).emitWithAck('remote:join', { code: created.code, token: remoteToken });
+    assert.equal(joined.ok, true);
+    for (const [index, player] of [first, second].entries()) {
+      assert.equal((await player.timeout(2000).emitWithAck('player:join', { roomCode: created.code, name: `Tester ${index + 1}` })).ok, true);
+    }
+
+    tv.emit('tv:select-game', 'reaction-race');
+    tv.emit('tv:start-game');
+    assert.equal((await tv.timeout(2000).emitWithAck('tv:set-paused', true)).ok, true);
+    assert.equal((await replacement.timeout(2000).emitWithAck('tv:resume-room', remoteToken)).ok, false);
+    assert.equal((await first.timeout(2000).emitWithAck('tv:resume-room', created.hostResumeToken)).ok, false);
+
+    const disconnected = once(tv, 'disconnect');
+    tv.io.engine.close();
+    await disconnected;
+    const restored = await replacement.timeout(2000).emitWithAck('tv:resume-room', created.hostResumeToken);
+    assert.equal(restored.ok, true);
+    assert.equal(restored.data.code, created.code);
+    assert.equal(restored.data.paused, true);
+    assert.equal(restored.data.phase, 'playing');
+    assert.equal(restored.data.reactionRace.round, 1);
+    assert.deepEqual(restored.data.players.map(({ name }) => name), ['Tester 1', 'Tester 2']);
+    assert.equal(Object.hasOwn(restored.data, 'hostResumeToken'), false);
+    assert.deepEqual(await replacement.timeout(2000).emitWithAck('tv:remote-token'), { ok: true, data: remoteToken });
+
+    const resumed = once(replacement, 'room:state');
+    assert.equal((await remote.timeout(2000).emitWithAck('tv:set-paused', false)).ok, true);
+    assert.equal((await resumed)[0].paused, false);
+  } finally {
+    clients.forEach((client) => client.disconnect());
+    await new Promise<void>((resolve, reject) => httpServer.close((error) => error ? reject(error) : resolve()));
+  }
+});

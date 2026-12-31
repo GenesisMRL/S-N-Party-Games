@@ -211,7 +211,9 @@ export function TowerBlastersTv({ view, players, language: lang, theme }: { view
     {view.stage === 'finished' && <h2>{winners ? t(lang, 'tbWinners', { names: winners }) : t(lang, 'tbDraw')}</h2>}
     <div className="tb-roster">{view.players.map((player, index) => <span key={player.id} className="character-name"
       style={{ borderColor: player.team === null ? TOWER_TEAM_COLORS[index % TOWER_TEAM_COLORS.length] : TOWER_TEAM_COLORS[player.team] }}>
-      <Character player={players.find((entry) => entry.id === player.id)} />{player.name} · {player.alive ? `${player.health} HP · ${player.coins}` : t(lang, 'tbOut')}
+      <Character player={players.find((entry) => entry.id === player.id)} />
+      <span className="tb-roster-name" title={player.name}>{player.name}</span>
+      <span className="tb-roster-stats">{player.alive ? `${player.health} HP · ${player.coins}` : t(lang, 'tbOut')}</span>
     </span>)}</div>
   </div>;
 }

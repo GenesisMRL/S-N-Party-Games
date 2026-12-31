@@ -103,8 +103,8 @@ export function TowerBlastersController({ playerId, view, language: lang }: {
             </select>
           </label>
         </div>
+        <button type="button" className="tb-fire" onClick={fire}>{t(lang, 'tbFire')}</button>
       </div>
-      <button type="button" className="tb-fire" onClick={fire}>{t(lang, 'tbFire')}</button>
     </section>}
     {error && <p className="error" role="alert">{error}</p>}
     {player.alive && view.stage !== 'finished' && <section className="tb-shop">

@@ -188,7 +188,8 @@ export interface RoomPreview {
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
 export interface ClientToServerEvents {
-  'tv:create-room': (ack: (result: Result<RoomState>) => void) => void;
+  'tv:create-room': (ack: (result: Result<RoomState & { hostResumeToken: string }>) => void) => void;
+  'tv:resume-room': (token: string, ack: (result: Result<RoomState>) => void) => void;
   'tv:remote-token': (ack: (result: Result<string>) => void) => void;
   'remote:join': (payload: { code: string; token: string }, ack: (result: Result<RoomState>) => void) => void;
   'tv:set-paused': (paused: boolean, ack: (result: Result<null>) => void) => void;

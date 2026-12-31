@@ -172,12 +172,26 @@
   align-items: center;
 }
 .dd-gallery .dd-scores .chip {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
   min-width: 0;
   color: #fff3dc;
   background: var(--gallery-panel);
   border-color: var(--gallery-edge);
   white-space: normal;
   overflow-wrap: anywhere;
+}
+.dd-scores .character-name { min-width: 0; }
+.dd-scores .character-name > span:not(.player-character) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dd-score-value { flex: none; font-variant-numeric: tabular-nums; }
+
+@media (min-width: 701px) and (max-height: 800px) {
+  .dd-gallery .dd-sheet { width: min(100%, 46dvh); }
+  .dd-gallery .dd-scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .3rem; }
+  .dd-scores > strong { grid-column: 1 / -1; }
+  .dd-gallery .dd-scores .chip { padding: .22rem .4rem; }
+  .dd-scores .player-character { width: 1.25rem; height: 1.25rem; }
 }
 
 .dd-scores .chip.out {

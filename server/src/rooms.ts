@@ -22,6 +22,7 @@ const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export interface Room {
   code: string;
   hostId: string;
+  hostResumeToken: string;
   remoteToken: string;
   paused: boolean;
   players: Map<string, Player>;
@@ -55,6 +56,7 @@ export class RoomStore {
     const room: Room = {
       code: this.generateCode(),
       hostId,
+      hostResumeToken: randomBytes(32).toString('base64url'),
       remoteToken: randomBytes(32).toString('base64url'),
       paused: false,
       players: new Map(),
@@ -87,6 +89,13 @@ export class RoomStore {
   findHostedBy(socketId: string): Room | undefined {
     for (const room of this.rooms.values()) {
       if (room.hostId === socketId) return room;
+    }
+    return undefined;
+  }
+
+  findByHostToken(token: string): Room | undefined {
+    for (const room of this.rooms.values()) {
+      if (room.hostResumeToken === token) return room;
     }
     return undefined;
   }

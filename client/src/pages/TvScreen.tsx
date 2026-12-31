@@ -28,6 +28,7 @@ import { ReactionRaceTv } from '../games/ReactionRace';
 
 const DeadshiftTv = lazy(() => import('../games/DeadshiftTv').then((module) => ({ default: module.DeadshiftTv })));
 const HubBackdrop = lazy(() => import('./HubBackdrop'));
+const HOST_SESSION_KEY = 'sn-party-games:host-resume';
 
 export function TvScreen() {
   const [room, setRoom] = useState<RoomState | null>(null);
@@ -40,31 +41,49 @@ export function TvScreen() {
   const [remoteToken, setRemoteToken] = useState<string | null>(null);
   const [remoteQr, setRemoteQr] = useState<string | null>(null);
   useRoomTheme(room?.theme);
-  const languageRef = useRef(room?.language ?? 'en');
-  languageRef.current = room?.language ?? 'en';
+  const languageRef = useRef<Language>('en');
+  if (room) languageRef.current = room.language;
 
   const createRoom = useCallback(() => {
     setError(null);
-    socket.emit('tv:create-room', (result) => {
-      if (result.ok) setRoom(result.data);
-      else setError(localizeServerError(room?.language ?? 'en', result.error));
+    socket.timeout(5000).emit('tv:create-room', (timeout, result) => {
+      if (timeout) setError(t(languageRef.current, 'hostConnectionExpired'));
+      else if (!result.ok) setError(localizeServerError(languageRef.current, result.error));
+      else {
+        const { hostResumeToken, ...state } = result.data;
+        sessionStorage.setItem(HOST_SESSION_KEY, hostResumeToken);
+        setRoom(state);
+      }
     });
   }, []);
 
   useEffect(() => {
-    let connectedOnce = false;
+    let activeConnection: string | undefined;
     const onState = (state: RoomState) => setRoom(state);
     const onConnect = () => {
+      if (activeConnection === socket.id) return;
+      activeConnection = socket.id;
       setConnected(true);
-      if (!connectedOnce) {
-        connectedOnce = true;
-        createRoom();
-      } else if (!socket.recovered) {
-        setRoom(null);
-        setError(t('en', 'hostConnectionExpired'));
-      }
+      if (socket.recovered) return;
+      const token = sessionStorage.getItem(HOST_SESSION_KEY);
+      if (!token) return createRoom();
+      socket.timeout(5000).emit('tv:resume-room', token, (timeout, result) => {
+        if (timeout) {
+          setRoom(null);
+          setError(t(languageRef.current, 'hostConnectionExpired'));
+        } else if (!result.ok) {
+          setRoom(null);
+          setError(localizeServerError(languageRef.current, result.error));
+        } else {
+          setError(null);
+          setRoom(result.data);
+        }
+      });
     };
-    const onDisconnect = () => setConnected(false);
+    const onDisconnect = () => {
+      activeConnection = undefined;
+      setConnected(false);
+    };
     const onClosed = (reason: string) => {
       setRoom(null);
       setError(localizeServerError(languageRef.current, reason));
@@ -133,13 +152,13 @@ export function TvScreen() {
   if (!room) {
     return (
       <main className="tv tv-center">
-        <h1>{error ?? t('en', 'openingRoom')}</h1>
+        <h1>{error ?? t(languageRef.current, 'openingRoom')}</h1>
         {error && (
           <button type="button" className="btn primary" onClick={createRoom}>
-            {t('en', 'createNewRoom')}
+            {t(languageRef.current, 'createNewRoom')}
           </button>
         )}
-        <Link to="/">{t('en', 'backHome')}</Link>
+        <Link to="/">{t(languageRef.current, 'backHome')}</Link>
       </main>
     );
   }

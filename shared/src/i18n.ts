@@ -944,6 +944,7 @@ const ptServerErrors: Record<string, string> = {
   'The TV screen disconnected.': 'O ecrã da TV desligou-se.',
   'The room is no longer available.': 'A sala já não está disponível.',
   'The TV started a new room': 'A TV iniciou uma nova sala.',
+  'The room was restored on another TV connection.': 'A sala foi restabelecida noutra ligação da TV.',
 };
 
 /** Localizes the stable validation and action errors returned by the server. */

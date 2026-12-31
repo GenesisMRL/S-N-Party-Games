@@ -149,4 +149,4 @@ Signals appear after a random delay and stay open for two seconds. Reaction time
 ## Known limitations
 
 - Rooms are held in memory and are lost when the server restarts.
-- Temporary disconnects can recover for up to 45 seconds. A phone that stays disconnected leaves the room; a TV that reloads or stays disconnected closes it.
+- Temporary disconnects can recover for up to 45 seconds. Reloading the same TV tab within that window restores the room code, players, paired remote, and current game while the server is still running. A phone that stays disconnected leaves the room; a TV that stays disconnected closes it.

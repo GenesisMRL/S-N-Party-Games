@@ -553,7 +553,8 @@ a {
   line-height: 1.2;
 }
 
-.tv-playing :is(.trivia, .pv, .dd) .timer {
+.tv-playing :is(.trivia, .pv, .dd) .timer,
+.controller :is(.trivia-bar, .pv-bar) .timer {
   display: inline-flex;
   align-items: baseline;
   justify-content: center;
@@ -569,12 +570,26 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
-.tv-playing :is(.trivia, .pv, .dd) .timer small {
+.controller :is(.trivia-bar, .pv-bar) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.controller :is(.trivia-bar, .pv-bar) .timer {
+  flex: none;
+  font-size: clamp(1.45rem, 6vw, 1.9rem);
+}
+
+.tv-playing :is(.trivia, .pv, .dd) .timer small,
+.controller :is(.trivia-bar, .pv-bar) .timer small {
   margin-inline-start: .15em;
   font-size: .55em;
 }
 
-.tv-playing :is(.trivia, .pv, .dd) .timer.urgent {
+.tv-playing :is(.trivia, .pv, .dd) .timer.urgent,
+.controller :is(.trivia-bar, .pv-bar) .timer.urgent {
   background: #902f29;
   border-color: #efac83;
 }

@@ -139,14 +139,36 @@ io.on('connection', (socket: AppSocket) => {
 
   socket.on('tv:create-room', (ack) => {
     if (remoteRooms.has(socket.id) || rooms.findJoinedBy(socket.id)) return ack({ ok: false, error: 'This connection is already in a room.' });
-    // A TV that reloads or creates again should not leave an orphaned room behind.
     const previous = rooms.findHostedBy(socket.id);
     if (previous) closeRoom(previous, 'The TV started a new room');
 
     const room = rooms.create(socket.id);
     socket.join(room.code);
-    ack({ ok: true, data: toRoomState(room) });
+    ack({ ok: true, data: { ...toRoomState(room), hostResumeToken: room.hostResumeToken } });
     socket.emit('room:state', toRoomState(room));
+  });
+
+  socket.on('tv:resume-room', (token, ack) => {
+    const room = typeof token === 'string' ? rooms.findByHostToken(token) : undefined;
+    if (!room) return ack({ ok: false, error: 'The room is no longer available.' });
+    const hosted = rooms.findHostedBy(socket.id);
+    if (remoteRooms.has(socket.id) || rooms.findJoinedBy(socket.id) || (hosted && hosted !== room)) {
+      return ack({ ok: false, error: 'This connection is already in a room.' });
+    }
+    if (room.hostId !== socket.id) {
+      const previousId = room.hostId;
+      room.hostId = socket.id;
+      const pending = pendingDisconnects.get(previousId);
+      if (pending) clearTimeout(pending);
+      pendingDisconnects.delete(previousId);
+      const previous = io.sockets.sockets.get(previousId);
+      if (previous) {
+        previous.leave(room.code);
+        previous.emit('room:closed', 'The room was restored on another TV connection.');
+      }
+    }
+    socket.join(room.code);
+    ack({ ok: true, data: toRoomState(room) });
   });
 
   socket.on('tv:remote-token', (ack) => {

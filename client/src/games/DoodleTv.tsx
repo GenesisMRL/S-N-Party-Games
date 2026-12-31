@@ -135,7 +135,8 @@ export function DoodleTv({ view, players, language: lang, paused }: Props) {
         <strong>{t(lang, 'doodleScores')}</strong>
         {scoreRows.map((player) => (
           <span key={player.id} className={`chip ${view.ejectedIds.includes(player.id) ? 'out' : ''}`}>
-            <span className="character-name"><Character player={player} />{player.name}</span> · {view.scores[player.id] ?? 0}
+            <span className="character-name"><Character player={player} /><span title={player.name}>{player.name}</span></span>
+            <span className="dd-score-value">{view.scores[player.id] ?? 0}</span>
           </span>
         ))}
       </div>
