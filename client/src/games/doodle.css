@@ -107,6 +107,11 @@
   stroke-dasharray: 24 14;
 }
 
+.dd-board polyline.eraser {
+  stroke: #fff;
+  stroke-width: 42;
+}
+
 .dd-paper {
   fill: #fff;
 }

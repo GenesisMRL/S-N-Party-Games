@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
@@ -18,9 +18,11 @@ import { socket } from '../lib/socket';
 import { TriviaRoyaleTv } from '../games/TriviaRoyaleTv';
 import { ParanormalLobbySetup, ParanormalTv } from '../games/ParanormalTv';
 import { DoodleTv } from '../games/DoodleTv';
-import { DeadshiftTv } from '../games/DeadshiftTv';
 import { GunrunnersTv } from '../games/GunrunnersTv';
 import { TowerBlastersTv } from '../games/TowerBlastersTv';
+import { PauseContext } from '../games/useCountdown';
+
+const DeadshiftTv = lazy(() => import('../games/DeadshiftTv').then((module) => ({ default: module.DeadshiftTv })));
 
 export function TvScreen() {
   const [room, setRoom] = useState<RoomState | null>(null);
@@ -30,6 +32,8 @@ export function TvScreen() {
   const [teamName, setTeamName] = useState('');
   const [setupError, setSetupError] = useState<string | null>(null);
   const [connected, setConnected] = useState(socket.connected);
+  const [remoteToken, setRemoteToken] = useState<string | null>(null);
+  const [remoteQr, setRemoteQr] = useState<string | null>(null);
 
   const createRoom = useCallback(() => {
     setError(null);
@@ -95,6 +99,29 @@ export function TvScreen() {
     QRCode.toDataURL(joinUrl, { margin: 1, width: 520 }).then(setQrDataUrl);
   }, [joinUrl]);
 
+  useEffect(() => {
+    if (!room?.code || !connected) return;
+    socket.emit('tv:remote-token', (result) => {
+      if (result.ok) setRemoteToken(result.data);
+      else setSetupError(result.error);
+    });
+  }, [room?.code, connected]);
+
+  useEffect(() => {
+    setTeamName(room?.deadshiftTeam ?? '');
+  }, [room?.deadshiftTeam]);
+
+  const remoteUrl = room && network && remoteToken
+    ? `${window.location.protocol}//${network}${port}/remote/${room.code}#${remoteToken}` : null;
+  useEffect(() => {
+    if (!remoteUrl) { setRemoteQr(null); return; }
+    let active = true;
+    QRCode.toDataURL(remoteUrl, { margin: 1, width: 300 })
+      .then((url) => { if (active) setRemoteQr(url); })
+      .catch((err: unknown) => { console.error('Unable to generate TV remote QR:', err); if (active) setSetupError('Unable to generate TV remote QR.'); });
+    return () => { active = false; };
+  }, [remoteUrl]);
+
   if (!room) {
     return (
       <main className="tv tv-center">
@@ -110,6 +137,13 @@ export function TvScreen() {
   }
 
   const lang = room.language;
+  const remoteCode = (
+    <aside className={`remote-qr ${room.phase === 'playing' ? 'remote-qr-playing' : ''}`}>
+      <strong>{t(lang, 'tvRemoteQr')}</strong>
+      {remoteQr && <img src={remoteQr} alt={t(lang, 'tvRemote')} />}
+      <small>{t(lang, 'tvRemoteWarning')}</small>
+    </aside>
+  );
   const selectedGame = GAMES.find((game) => game.id === room.selectedGameId);
   const isParanormal = selectedGame?.id === 'paranormal-village';
   const isDeadshift = selectedGame?.id === 'deadshift';
@@ -134,8 +168,9 @@ export function TvScreen() {
 
   if (room.phase === 'playing') {
     return (
-      <main className={room.gunrunners ? 'tv gr-tv-shell' : 'tv'}>
+      <main className={room.gunrunners ? 'tv tv-playing gr-tv-shell' : 'tv tv-playing'}>
         {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}
+        <PauseContext.Provider value={room.paused}>
         {room.paranormal ? (
           <ParanormalTv view={room.paranormal} players={room.players} language={lang} />
         ) : room.game ? (
@@ -143,7 +178,7 @@ export function TvScreen() {
         ) : room.doodle ? (
           <DoodleTv view={room.doodle} players={room.players} language={lang} />
         ) : room.deadshift ? (
-          <DeadshiftTv view={room.deadshift} players={room.players} language={lang} />
+          <Suspense fallback={<p>{t(lang, 'dsLoading')}</p>}><DeadshiftTv view={room.deadshift} players={room.players} language={lang} /></Suspense>
         ) : room.gunrunners ? (
           <GunrunnersTv view={room.gunrunners} language={lang} />
         ) : room.tower ? (
@@ -155,9 +190,12 @@ export function TvScreen() {
             <p className="muted">{t(lang, 'notBuilt')}</p>
           </div>
         )}
+        </PauseContext.Provider>
+        {room.paused && <div className="pause-banner" role="status">{t(lang, 'paused')}</div>}
         <button type="button" className="btn back-to-lobby" onClick={() => socket.emit('tv:back-to-lobby')}>
           {t(lang, 'backToLobby')}
         </button>
+        {remoteCode}
       </main>
     );
   }
@@ -176,6 +214,7 @@ export function TvScreen() {
         <p className="room-code">
           {t(lang, 'roomLabel')} <strong>{room.code}</strong>
         </p>
+        {remoteCode}
       </section>
 
       <section className="lobby-main">
@@ -210,7 +249,7 @@ export function TvScreen() {
             <button
               key={game.id}
               type="button"
-              className={`game-card ${room.selectedGameId === game.id ? 'selected' : ''}`}
+              className={`game-card game-card--${game.id} ${room.selectedGameId === game.id ? 'selected' : ''}`}
               onClick={() => socket.emit('tv:select-game', game.id)}
             >
               <strong>{game.name}</strong>

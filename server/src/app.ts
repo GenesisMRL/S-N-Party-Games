@@ -61,6 +61,7 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
 });
 const rooms = new RoomStore();
 const pendingDisconnects = new Map<string, NodeJS.Timeout>();
+const remoteRooms = new Map<string, string>();
 // Recovery needs a recent non-volatile packet, including during idle rooms and real-time games.
 const heartbeat = setInterval(() => {
   if (io.engine.clientsCount > 0) io.emit('session:heartbeat');
@@ -92,15 +93,25 @@ function closeRoom(room: Room, reason: string): void {
   room.tower?.dispose();
   io.to(room.code).emit('room:closed', reason);
   io.socketsLeave(room.code);
+  for (const [id, code] of remoteRooms) if (code === room.code) remoteRooms.delete(id);
   rooms.delete(room.code);
 }
 
 io.on('connection', (socket: AppSocket) => {
+  const controlledRoom = () => rooms.findHostedBy(socket.id) ?? rooms.get(remoteRooms.get(socket.id) ?? '');
+  socket.use(([event, ...args], next) => {
+    if (event.startsWith('player:') && rooms.findJoinedBy(socket.id)?.paused) {
+      const ack = args.at(-1);
+      if (typeof ack === 'function') ack({ ok: false, error: 'Game is paused.' });
+      return;
+    }
+    next();
+  });
   if (socket.recovered) {
     const pending = pendingDisconnects.get(socket.id);
     if (pending) clearTimeout(pending);
     pendingDisconnects.delete(socket.id);
-    const room = rooms.findHostedBy(socket.id) ?? rooms.findJoinedBy(socket.id);
+    const room = rooms.findHostedBy(socket.id) ?? rooms.findJoinedBy(socket.id) ?? controlledRoom();
     if (room) {
       socket.emit('room:state', toRoomState(room));
       const paranormal = room.paranormal?.privateView(socket.id);
@@ -114,6 +125,7 @@ io.on('connection', (socket: AppSocket) => {
   }
 
   socket.on('tv:create-room', (ack) => {
+    if (remoteRooms.has(socket.id) || rooms.findJoinedBy(socket.id)) return ack({ ok: false, error: 'This connection is already in a room.' });
     // A TV that reloads or creates again should not leave an orphaned room behind.
     const previous = rooms.findHostedBy(socket.id);
     if (previous) closeRoom(previous, 'The TV started a new room');
@@ -124,15 +136,50 @@ io.on('connection', (socket: AppSocket) => {
     socket.emit('room:state', toRoomState(room));
   });
 
-  socket.on('tv:select-game', (gameId) => {
+  socket.on('tv:remote-token', (ack) => {
     const room = rooms.findHostedBy(socket.id);
+    if (!room) return ack({ ok: false, error: 'Only the TV can request its remote code.' });
+    ack({ ok: true, data: room.remoteToken });
+  });
+
+  socket.on('remote:join', (payload, ack) => {
+    if (!payload || typeof payload.code !== 'string' || typeof payload.token !== 'string') {
+      return ack({ ok: false, error: 'Invalid remote code.' });
+    }
+    const room = rooms.get(payload.code);
+    if (!room || payload.token !== room.remoteToken) return ack({ ok: false, error: 'Invalid or expired remote code.' });
+    if (rooms.findHostedBy(socket.id) || rooms.findJoinedBy(socket.id) || (remoteRooms.has(socket.id) && remoteRooms.get(socket.id) !== room.code)) {
+      return ack({ ok: false, error: 'This connection is already in a room.' });
+    }
+    remoteRooms.set(socket.id, room.code);
+    socket.join(room.code);
+    ack({ ok: true, data: toRoomState(room) });
+  });
+
+  socket.on('tv:set-paused', (paused, ack) => {
+    const room = controlledRoom();
+    if (!room || room.phase !== 'playing') return ack({ ok: false, error: 'No game is running.' });
+    if (typeof paused !== 'boolean') return ack({ ok: false, error: 'Invalid pause state.' });
+    room.paused = paused;
+    room.trivia?.setPaused(paused);
+    room.paranormal?.setPaused(paused);
+    room.doodle?.setPaused(paused);
+    room.deadshift?.setPaused(paused);
+    room.gunrunners?.setPaused(paused);
+    room.tower?.setPaused(paused);
+    broadcastState(room);
+    ack({ ok: true, data: null });
+  });
+
+  socket.on('tv:select-game', (gameId) => {
+    const room = controlledRoom();
     if (!room || room.phase !== 'lobby' || !findGame(gameId)) return;
     room.selectedGameId = gameId;
     broadcastState(room);
   });
 
   socket.on('tv:set-language', (language, ack) => {
-    const room = rooms.findHostedBy(socket.id);
+    const room = controlledRoom();
     if (!room) return ack({ ok: false, error: 'No room is open.' });
     if (room.phase !== 'lobby') return ack({ ok: false, error: 'Language can only change in the lobby.' });
     if (!LANGUAGES.includes(language)) return ack({ ok: false, error: 'Unsupported language.' });
@@ -142,7 +189,7 @@ io.on('connection', (socket: AppSocket) => {
   });
 
   socket.on('tv:start-game', () => {
-    const room = rooms.findHostedBy(socket.id);
+    const room = controlledRoom();
     const game = findGame(room?.selectedGameId ?? null);
     if (!room || !game || room.phase !== 'lobby') return;
     if (room.players.size < game.minPlayers || room.players.size > game.maxPlayers) return;
@@ -192,7 +239,7 @@ io.on('connection', (socket: AppSocket) => {
   });
 
   socket.on('tv:back-to-lobby', () => {
-    const room = rooms.findHostedBy(socket.id);
+    const room = controlledRoom();
     if (!room) return;
     room.trivia?.dispose();
     room.trivia = null;
@@ -207,11 +254,12 @@ io.on('connection', (socket: AppSocket) => {
     room.tower?.dispose();
     room.tower = null;
     room.phase = 'lobby';
+    room.paused = false;
     broadcastState(room);
   });
 
   socket.on('tv:set-paranormal-specials', (specials, ack) => {
-    const room = rooms.findHostedBy(socket.id);
+    const room = controlledRoom();
     if (!room) return ack({ ok: false, error: 'No room is open.' });
     if (room.phase !== 'lobby') return ack({ ok: false, error: 'Roles can only change in the lobby.' });
     const unique = [...new Set(specials)];
@@ -267,7 +315,7 @@ io.on('connection', (socket: AppSocket) => {
   });
 
   socket.on('tv:set-deadshift-team', (team, ack) => {
-    const room = rooms.findHostedBy(socket.id);
+    const room = controlledRoom();
     if (!room || room.phase !== 'lobby') return ack({ ok: false, error: 'Team name can only be set in the lobby.' });
     if (typeof team !== 'string' || !team.trim() || team.trim().length > DEADSHIFT_TEAM_NAME_LENGTH) {
       return ack({ ok: false, error: `Team name must be 1-${DEADSHIFT_TEAM_NAME_LENGTH} characters.` });
@@ -300,7 +348,7 @@ io.on('connection', (socket: AppSocket) => {
   });
 
   socket.on('tv:set-tower-mode', (teamCount, ack) => {
-    const room = rooms.findHostedBy(socket.id);
+    const room = controlledRoom();
     if (!room || room.phase !== 'lobby') return ack({ ok: false, error: 'Mode can only be changed in the lobby.' });
     if (teamCount !== 0 && teamCount !== 2 && teamCount !== 3 && teamCount !== 4) {
       return ack({ ok: false, error: 'Invalid team count.' });
@@ -346,6 +394,7 @@ io.on('connection', (socket: AppSocket) => {
   });
 
   socket.on('player:join', ({ roomCode, name }, ack) => {
+    if (remoteRooms.has(socket.id) || rooms.findHostedBy(socket.id)) return ack({ ok: false, error: 'This connection is already controlling the TV.' });
     const room = rooms.get(roomCode);
     if (!room) return ack({ ok: false, error: 'Room not found. Check the code on the TV.' });
     if (room.phase !== 'lobby') return ack({ ok: false, error: 'A game is already in progress.' });
@@ -364,6 +413,7 @@ io.on('connection', (socket: AppSocket) => {
   socket.on('disconnect', (reason) => {
     const remove = () => {
       pendingDisconnects.delete(socket.id);
+      remoteRooms.delete(socket.id);
       const hosted = rooms.findHostedBy(socket.id);
       if (hosted) return closeRoom(hosted, 'The TV screen disconnected.');
 
@@ -380,7 +430,7 @@ io.on('connection', (socket: AppSocket) => {
         broadcastState(joined);
       }
     };
-    if (recoverableReasons.has(reason) && (rooms.findHostedBy(socket.id) || rooms.findJoinedBy(socket.id))) {
+    if (recoverableReasons.has(reason) && (rooms.findHostedBy(socket.id) || rooms.findJoinedBy(socket.id) || remoteRooms.has(socket.id))) {
       pendingDisconnects.set(socket.id, setTimeout(remove, RECOVERY_MS));
     } else {
       remove();

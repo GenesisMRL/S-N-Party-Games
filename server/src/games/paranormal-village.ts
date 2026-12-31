@@ -90,6 +90,8 @@ export class ParanormalVillage {
   private onEnd: (() => void) | null = null;
   private endsAt = 0;
   private timer: NodeJS.Timeout | null = null;
+  private paused = false;
+  private pausedRemaining: number | null = null;
 
   private nightVictim: string | null = null;
   private nightKills: string[] = [];
@@ -159,13 +161,28 @@ export class ParanormalVillage {
     this.clearTimers();
   }
 
+  setPaused(paused: boolean): void {
+    if (paused === this.paused) return;
+    this.paused = paused;
+    if (paused) {
+      this.pausedRemaining = this.timer ? Math.max(0, this.endsAt - Date.now()) : null;
+      if (this.timer) clearTimeout(this.timer);
+      this.timer = null;
+    } else if (this.pausedRemaining !== null) {
+      const remaining = this.pausedRemaining;
+      this.pausedRemaining = null;
+      this.endsAt = Date.now() + remaining;
+      this.timer = setTimeout(() => this.finishStage(), remaining);
+    }
+  }
+
   view(): ParanormalView {
     const publicAwaiting = !this.stage.startsWith('night') && this.stage !== 'dawn' && this.stage !== 'reveal' && this.stage !== 'finished';
     const inDay = this.stage === 'debate' || this.stage === 'vote';
     return {
       stage: this.stage,
       night: this.night,
-      endsInMs: this.endsAt ? Math.max(0, this.endsAt - Date.now()) : null,
+      endsInMs: this.paused ? this.pausedRemaining : this.endsAt ? Math.max(0, this.endsAt - Date.now()) : null,
       playerIds: [...this.seats],
       aliveIds: this.living(() => true),
       revealedRoles: Object.fromEntries(this.revealed),
@@ -436,7 +453,8 @@ export class ParanormalVillage {
     this.onEnd = onEnd;
     this.monkeyDecide = false;
     this.endsAt = Date.now() + ms;
-    this.timer = setTimeout(() => this.finishStage(), ms);
+    if (this.paused) this.pausedRemaining = ms;
+    else this.timer = setTimeout(() => this.finishStage(), ms);
     if (stage !== 'dawn' && stage !== 'reveal') this.announcement = null;
     this.onChange();
   }
@@ -451,6 +469,7 @@ export class ParanormalVillage {
   private clearTimers(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.pausedRemaining = null;
   }
 
   private startNight(): void {

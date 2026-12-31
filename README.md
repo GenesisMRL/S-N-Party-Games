@@ -18,6 +18,7 @@ npm run dev
 - Open `http://localhost:5173` on the TV and choose **Start a room**. The QR code appears on screen.
 - Scan the QR code with a phone on the same Wi-Fi network. The phone opens the controller page and asks for a name.
 - Pick a game on the TV and press start once the player count is in range.
+- To control the TV from a phone without joining as a player, scan the separate **TV remote** QR code. The remote can configure and start games, pause or resume a game, and return to the lobby. Anyone with this private QR code can control the room, so share it only with trusted people.
 
 When opened on `localhost`, the TV uses the server's LAN address for the join link. Otherwise it uses the address shown in the TV browser. If a local QR code points at the wrong address, check that the TV and phones share a network.
 
@@ -52,7 +53,7 @@ Games are listed in `GAMES` in [shared/src/index.ts](shared/src/index.ts). A gam
 
 Everyone answers multiple-choice questions on their phone. The game has three acts.
 
-**Act 1: Theme rounds.** Three rounds of 10 questions each. At the start of each round, players vote on a theme from three options (most votes wins, ties are random). Correct answers score 500–1000 points, more for answering faster. A wrong answer or no answer scores 0. Nobody is eliminated.
+**Act 1: Theme rounds.** Three rounds of 6 questions each. At the start of each round, players vote on a theme from three options (most votes wins, ties are random). Correct answers score 500–1000 points, more for answering faster. A wrong answer or no answer scores 0. Nobody is eliminated.
 
 **Act 2: High stakes.** Six random questions. Before each question, only its theme is shown, and each player bets any whole number of points they have (up to their full score). A correct answer doubles the bet. A wrong answer or no answer loses the bet.
 
@@ -83,7 +84,7 @@ Timers exist for every stage (the rulebook has none), so an idle phone cannot st
 
 Drawing and guessing for 3 to 20 players, in two phases.
 
-**Phase 1: Quick draw.** Each round, one player draws on their phone from one of three random words, while everyone else guesses on their phone. The round lasts up to 3 minutes and ends early once every guesser is correct. The first correct guess scores 1 point.
+**Phase 1: Quick draw.** Each round, one player draws on their phone from one of three random words, while everyone else guesses on their phone. The drawer can use a pen or eraser. The round lasts up to 3 minutes and ends as soon as someone guesses correctly; that player scores 1 point.
 
 **Phase 2: Impostors.** Most players receive a word. A few are impostors (1 for 3–7 players, 2 for 8–14, 3 for 15–20) and receive none. Players take turns adding one line to a shared drawing. The cycle runs three laps before the first vote, then one lap after each ejection. After the drawing, everyone discusses and votes someone out. Ties eject nobody. The innocents win by ejecting every impostor, and the impostors win by guessing the word or by reaching parity with the innocents. Each member of the winning side earns 2 points.
 
@@ -91,7 +92,7 @@ Timers are the engine's defaults, not from the spec: 30s per turn, 60s discussio
 
 ### DeadShift
 
-Two to eight players fight endless, increasingly difficult waves on the TV. The host enters a team name in the lobby. On each phone, the left stick moves and the right stick aims and fires; the top buttons use a grenade or health kit. Weapons reload automatically and have unlimited reserve ammunition.
+Two to eight players fight endless, increasingly difficult waves in a Three.js 3D arena on the TV. The host enters a team name in the lobby. On each phone, the left stick moves and the right stick aims and fires; the top buttons use a grenade or health kit. Weapons reload automatically and have unlimited reserve ammunition. The TV browser needs WebGL.
 
 Kills pay the player who made them (including kills by their sentries). The phone shop is available throughout the game: buy weapons, grenades, health kits, armor or sentries; upgrade the equipped weapon's damage, fire rate, reload speed or magazine; and purchase adjacent map sections. Sentries are placed at the buyer's current position. Weapon upgrades apply only to that weapon.
 

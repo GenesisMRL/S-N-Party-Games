@@ -103,6 +103,8 @@ export class DoodleDuel {
   private endsAt = 0;
   private timer: NodeJS.Timeout | null = null;
   private onEnd: (() => void) | null = null;
+  private paused = false;
+  private pausedRemaining: number | null = null;
 
   constructor(
     playerIds: string[],
@@ -155,6 +157,21 @@ export class DoodleDuel {
     this.clearTimers();
   }
 
+  setPaused(paused: boolean): void {
+    if (paused === this.paused) return;
+    this.paused = paused;
+    if (paused) {
+      this.pausedRemaining = this.timer ? Math.max(0, this.endsAt - Date.now()) : null;
+      if (this.timer) clearTimeout(this.timer);
+      this.timer = null;
+    } else if (this.pausedRemaining !== null) {
+      const remaining = this.pausedRemaining;
+      this.pausedRemaining = null;
+      this.endsAt = Date.now() + remaining;
+      this.timer = setTimeout(() => this.finishStage(), remaining);
+    }
+  }
+
   view(): DoodleDuelView {
     const scores = Object.fromEntries(this.seats.map((id) => [id, this.scores.get(id) ?? 0]));
     const top = Math.max(0, ...Object.values(scores));
@@ -162,7 +179,7 @@ export class DoodleDuel {
     return {
       phase: this.phase,
       stage: this.stage,
-      endsInMs: this.timer ? Math.max(0, this.endsAt - Date.now()) : null,
+      endsInMs: this.paused ? this.pausedRemaining : this.timer ? Math.max(0, this.endsAt - Date.now()) : null,
       drawerId: this.drawerId,
       round: this.drawIndex + 1,
       totalRounds: this.seats.length,
@@ -249,12 +266,14 @@ export class DoodleDuel {
       }
       case 'stroke': {
         if (!isValidLine(action.points)) return 'That line is not valid.';
+        if (action.tool !== undefined && action.tool !== 'draw' && action.tool !== 'erase') return 'Invalid drawing tool.';
         if (this.stage === 'p1-draw' && playerId === this.drawerId) {
-          this.strokes.push({ playerId, points: action.points });
+          this.strokes.push({ playerId, points: action.points, tool: action.tool ?? 'draw' });
           return null;
         }
         if (this.stage === 'p2-draw' && playerId === this.turnPlayerId) {
-          this.strokes.push({ playerId, points: action.points });
+          if (action.tool === 'erase') return 'Eraser is only available in Quick Draw.';
+          this.strokes.push({ playerId, points: action.points, tool: 'draw' });
           this.finishStage();
           return null;
         }
@@ -291,7 +310,7 @@ export class DoodleDuel {
           this.firstCorrectId = playerId;
           this.addScore(playerId, FIRST_GUESS_POINTS);
         }
-        if (this.allGuessersDone()) this.finishStage();
+        this.finishStage();
       } else {
         this.guesses.push({ playerId, text, correct: false });
       }
@@ -476,7 +495,8 @@ export class DoodleDuel {
     this.stage = stage;
     this.onEnd = onEnd;
     this.endsAt = Date.now() + ms;
-    this.timer = setTimeout(() => this.finishStage(), ms);
+    if (this.paused) this.pausedRemaining = ms;
+    else this.timer = setTimeout(() => this.finishStage(), ms);
     this.onChange();
   }
 
@@ -490,5 +510,6 @@ export class DoodleDuel {
   private clearTimers(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.pausedRemaining = null;
   }
 }

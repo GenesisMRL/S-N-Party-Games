@@ -21,3 +21,8 @@
   from = "/join/*"
   to = "/index.html"
   status = 200
+
+[[redirects]]
+  from = "/remote/*"
+  to = "/index.html"
+  status = 200

@@ -1,5 +1,5 @@
 import { useState, type PointerEvent } from 'react';
-import { DOODLE_CANVAS_SIZE } from '@sn-party-games/shared';
+import { DOODLE_CANVAS_SIZE, type DoodleStroke } from '@sn-party-games/shared';
 
 // The server accepts at most 400 numbers (200 points) per stroke, and rejects strokes shorter than one segment.
 const MAX_POINTS = 200;
@@ -7,10 +7,11 @@ const MIN_STEP = 8;
 const MIN_NUMBERS = 4;
 
 interface Props {
-  strokes: number[][];
+  strokes: DoodleStroke[];
   /** A line the player has drawn but not sent yet. */
   draft?: number[] | null;
   interactive?: boolean;
+  tool?: 'draw' | 'erase';
   onStroke?: (points: number[]) => void;
 }
 
@@ -20,7 +21,7 @@ function toPoints(flat: number[]): string {
   return pairs.join(' ');
 }
 
-export function DoodleBoard({ strokes, draft = null, interactive = false, onStroke }: Props) {
+export function DoodleBoard({ strokes, draft = null, interactive = false, tool = 'draw', onStroke }: Props) {
   const [live, setLive] = useState<number[] | null>(null);
 
   const toCanvas = (event: PointerEvent<SVGSVGElement>): [number, number] => {
@@ -64,11 +65,11 @@ export function DoodleBoard({ strokes, draft = null, interactive = false, onStro
       onPointerCancel={handleUp}
     >
       <rect className="dd-paper" width={DOODLE_CANVAS_SIZE} height={DOODLE_CANVAS_SIZE} />
-      {strokes.map((points, i) => (
-        <polyline key={i} points={toPoints(points)} />
+      {strokes.map((stroke, i) => (
+        <polyline key={i} className={stroke.tool === 'erase' ? 'eraser' : undefined} points={toPoints(stroke.points)} />
       ))}
       {draft && <polyline className="draft" points={toPoints(draft)} />}
-      {live && <polyline className="draft" points={toPoints(live)} />}
+      {live && <polyline className={tool === 'erase' ? 'eraser' : 'draft'} points={toPoints(live)} />}
     </svg>
   );
 }

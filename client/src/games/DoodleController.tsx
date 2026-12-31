@@ -24,6 +24,7 @@ export function DoodleController({ playerId, players, view, secret, language: la
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<number[] | null>(null);
   const [guess, setGuess] = useState('');
+  const [tool, setTool] = useState<'draw' | 'erase'>('draw');
   const remaining = useCountdown(view.endsInMs);
   const seconds = remaining === null ? null : Math.ceil(remaining / 1000);
 
@@ -76,7 +77,7 @@ export function DoodleController({ playerId, players, view, secret, language: la
       <div className="dd-controller">
         {header}
         <h1>{t(lang, 'doodleSpectator')}</h1>
-        <DoodleBoard strokes={view.strokes.map((s) => s.points)} />
+        <DoodleBoard strokes={view.strokes} />
       </div>
     );
   }
@@ -112,10 +113,15 @@ export function DoodleController({ playerId, players, view, secret, language: la
           {!secret.canDraw && !gotIt && secret.canGuess && <h2>{t(lang, 'doodleWatchGuess')}</h2>}
           {view.hint && !secret.canDraw && <p className="dd-hint">{t(lang, 'doodleWordHint', { hint: view.hint })}</p>}
           <DoodleBoard
-            strokes={view.strokes.map((s) => s.points)}
+            strokes={view.strokes}
             interactive={secret.canDraw}
-            onStroke={(points) => run({ type: 'stroke', points })}
+            tool={tool}
+            onStroke={(points) => run({ type: 'stroke', points, tool })}
           />
+          {secret.canDraw && <div className="dd-words">
+            <button type="button" className={`btn ${tool === 'draw' ? 'primary' : 'secondary'}`} aria-pressed={tool === 'draw'} onClick={() => setTool('draw')}>{t(lang, 'doodlePen')}</button>
+            <button type="button" className={`btn ${tool === 'erase' ? 'primary' : 'secondary'}`} aria-pressed={tool === 'erase'} onClick={() => setTool('erase')}>{t(lang, 'doodleEraser')}</button>
+          </div>}
           {secret.canDraw && <p className="muted small">{t(lang, 'doodleDrawHint')}</p>}
           {secret.canGuess && !gotIt && <GuessForm value={guess} onChange={setGuess} onSubmit={submitGuess} lang={lang} />}
         </>
@@ -136,7 +142,7 @@ export function DoodleController({ playerId, players, view, secret, language: la
             <>
               <h2>{t(lang, 'doodleYourTurn')}</h2>
               <DoodleBoard
-                strokes={view.strokes.map((s) => s.points)}
+                strokes={view.strokes}
                 draft={pending}
                 interactive={pending === null}
                 onStroke={(points) => setPending(points)}
@@ -155,7 +161,7 @@ export function DoodleController({ playerId, players, view, secret, language: la
           ) : (
             <>
               <h2>{view.turnPlayerId && t(lang, 'doodleTurnOf', { name: nameOf(view.turnPlayerId) })}</h2>
-              <DoodleBoard strokes={view.strokes.map((s) => s.points)} />
+              <DoodleBoard strokes={view.strokes} />
             </>
           )}
           {secret.canGuess && (
@@ -168,7 +174,7 @@ export function DoodleController({ playerId, players, view, secret, language: la
         <>
           {role && <p className="dd-role">{role}</p>}
           <h2>{t(lang, 'doodleDiscuss')}</h2>
-          <DoodleBoard strokes={view.strokes.map((s) => s.points)} />
+          <DoodleBoard strokes={view.strokes} />
           {secret.canGuess && (
             <GuessForm value={guess} onChange={setGuess} onSubmit={submitGuess} lang={lang} label={impostorGuessLabel} />
           )}

@@ -80,7 +80,7 @@ export interface Player {
 export type TriviaAct = 1 | 2 | 3;
 
 export type TriviaStage =
-  /** Act 1: players vote on the theme for the next 10 questions. */
+  /** Act 1: players vote on the theme for the next 6 questions. */
   | 'theme-vote'
   /** Act 2: the theme is shown and players lock a bet before the question. */
   | 'bet'
@@ -150,6 +150,7 @@ export interface RoomState {
   code: string;
   players: Player[];
   phase: 'lobby' | 'playing';
+  paused: boolean;
   /** Language for the TV, phones, and question text. Changed from the lobby only. */
   language: Language;
   selectedGameId: string | null;
@@ -172,6 +173,9 @@ export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
 export interface ClientToServerEvents {
   'tv:create-room': (ack: (result: Result<RoomState>) => void) => void;
+  'tv:remote-token': (ack: (result: Result<string>) => void) => void;
+  'remote:join': (payload: { code: string; token: string }, ack: (result: Result<RoomState>) => void) => void;
+  'tv:set-paused': (paused: boolean, ack: (result: Result<null>) => void) => void;
   'tv:select-game': (gameId: string) => void;
   'tv:set-language': (language: Language, ack: (result: Result<null>) => void) => void;
   'tv:start-game': () => void;

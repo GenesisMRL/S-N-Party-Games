@@ -164,6 +164,10 @@ export function Controller() {
     );
   }
 
+  if (room.paused) {
+    return <main className="controller center"><h1>{t(lang, 'paused')}</h1></main>;
+  }
+
   if (room.phase === 'playing' && room.deadshift) {
     return <main className="ds-controller-main">
       {!connected && <p className="error" role="status">{t(lang, 'reconnecting')}</p>}

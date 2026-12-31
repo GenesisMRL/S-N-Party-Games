@@ -21,7 +21,7 @@ export const ELIMINATION_POINTS = 1;
 
 const ROUNDS = 3;
 const THEME_OPTIONS = 3;
-const ACT1_QUESTIONS = 10;
+const ACT1_QUESTIONS = 6;
 const ACT2_QUESTIONS = 6;
 /** Act 1 correct answers score between these, scaled by time remaining. */
 const MIN_POINTS = 500;
@@ -41,7 +41,7 @@ const roundScore = (value: number) => Math.round(value);
 
 /**
  * Trivia Royale, in three acts:
- * 1. Three rounds of ten questions. Each round starts with a theme vote. Wrong answers score 0.
+ * 1. Three rounds of six questions. Each round starts with a theme vote. Wrong answers score 0.
  * 2. Six random questions. Players bet points on each one before seeing it. Right doubles the bet, wrong loses it.
  * 3. Towers whose height equals points. Towers decay until the player answers, and wrong answers
  *    shorten them further. The first correct answerer may topple another tower. Towers that fall
@@ -76,6 +76,9 @@ export class TriviaRoyale {
   private endsAt = 0;
   private timer: NodeJS.Timeout | null = null;
   private decay: NodeJS.Timeout | null = null;
+  private paused = false;
+  private pausedRemaining: number | null = null;
+  private scheduled: (() => void) | null = null;
 
   constructor(
     playerIds: string[],
@@ -197,6 +200,25 @@ export class TriviaRoyale {
     this.stopDecay();
   }
 
+  setPaused(paused: boolean): void {
+    if (paused === this.paused) return;
+    this.paused = paused;
+    if (paused) {
+      this.pausedRemaining = this.timer ? Math.max(0, this.endsAt - Date.now()) : null;
+      if (this.timer) clearTimeout(this.timer);
+      this.timer = null;
+      this.stopDecay();
+    } else {
+      if (this.pausedRemaining !== null && this.scheduled) {
+        const remaining = this.pausedRemaining;
+        this.pausedRemaining = null;
+        this.endsAt = Date.now() + remaining;
+        this.timer = setTimeout(this.scheduled, remaining);
+      }
+      if (this.act === 3 && this.stage === 'question') this.startDecay();
+    }
+  }
+
   view(): TriviaRoyaleView {
     const showQuestion = this.question !== null && this.stage !== 'bet' && this.stage !== 'theme-vote' && this.stage !== 'finished';
     const themeVotes = this.themeOptions
@@ -216,7 +238,7 @@ export class TriviaRoyale {
       votedIds: [...this.votes.keys()],
       betIds: [...this.bets.keys()],
       question: showQuestion && this.question ? { text: this.question.text, choices: this.question.choices } : null,
-      endsInMs: this.endsAt ? Math.max(0, this.endsAt - Date.now()) : null,
+      endsInMs: this.paused ? this.pausedRemaining : this.endsAt ? Math.max(0, this.endsAt - Date.now()) : null,
       answeredIds: [...this.answers.keys()],
       activeIds: this.activeIds(),
       leftIds: [...this.left],
@@ -413,6 +435,7 @@ export class TriviaRoyale {
   /** Towers lose height each tick until their owner answers. */
   private startDecay(): void {
     this.stopDecay();
+    if (this.paused) return;
     this.decay = setInterval(() => {
       for (const id of this.activeIds()) {
         if (this.answers.has(id)) continue;
@@ -456,11 +479,15 @@ export class TriviaRoyale {
   private schedule(ms: number, fn: () => void): void {
     this.clearTimers();
     this.endsAt = Date.now() + ms;
-    this.timer = setTimeout(fn, ms);
+    this.scheduled = fn;
+    if (this.paused) this.pausedRemaining = ms;
+    else this.timer = setTimeout(fn, ms);
   }
 
   private clearTimers(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.scheduled = null;
+    this.pausedRemaining = null;
   }
 }

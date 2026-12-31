@@ -18,6 +18,7 @@ export type DoodleStage =
 
 export interface DoodleStroke {
   playerId: string;
+  tool: 'draw' | 'erase';
   /** Flat [x0, y0, x1, y1, ...] in 0..DOODLE_CANVAS_SIZE. */
   points: number[];
 }
@@ -91,7 +92,7 @@ export interface DoodlePrivateView {
 export type DoodleAction =
   | { type: 'pick-word'; index: number }
   /** Phase 1: a drawing stroke. Phase 2: the turn's line, which ends the turn. */
-  | { type: 'stroke'; points: number[] }
+  | { type: 'stroke'; points: number[]; tool?: 'draw' | 'erase' }
   | { type: 'guess'; text: string }
   /** Phase 2: vote to eject a player, or null to skip. */
   | { type: 'vote'; targetId: string | null };

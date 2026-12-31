@@ -41,6 +41,8 @@ export class TowerBlasters {
   private damageOwner: string | null = null;
   private winnerIds: string[] = [];
   private timer: NodeJS.Timeout | null = null;
+  private paused = false;
+  private lastTick = 0;
 
   constructor(players: Player[], private readonly setup: TowerSetup, private readonly onChange: () => void, random = Math.random) {
     let height = 37 + Math.floor(random() * 8);
@@ -85,12 +87,12 @@ export class TowerBlasters {
   }
 
   start(): void {
-    let last = Date.now();
+    this.lastTick = Date.now();
     this.timer = setInterval(() => {
       const now = Date.now();
-      this.advance(Math.min(100, now - last));
-      last = now;
-      this.onChange();
+      if (!this.paused) this.advance(Math.min(100, now - this.lastTick));
+      this.lastTick = now;
+      if (!this.paused) this.onChange();
       if (this.stage === 'finished') this.dispose();
     }, 50);
   }
@@ -98,6 +100,12 @@ export class TowerBlasters {
   dispose(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+  }
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    this.lastTick = Date.now();
+    if (paused) for (const player of this.players) player.move = 0;
   }
 
   setInput(id: string, input: TowerInput): void {

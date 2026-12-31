@@ -48,6 +48,8 @@ export class Gunrunners {
   private firstFinishAt: number | null = null;
   private nextId = 100;
   private timer: NodeJS.Timeout | null = null;
+  private paused = false;
+  private lastTick = 0;
 
   constructor(players: Player[], private readonly onChange: () => void, private readonly random = Math.random) {
     this.racers = players.map((player, index) => ({
@@ -63,12 +65,12 @@ export class Gunrunners {
   }
 
   start(): void {
-    let last = Date.now();
+    this.lastTick = Date.now();
     this.timer = setInterval(() => {
       const now = Date.now();
-      this.advance(Math.min(100, now - last));
-      last = now;
-      this.onChange();
+      if (!this.paused) this.advance(Math.min(100, now - this.lastTick));
+      this.lastTick = now;
+      if (!this.paused) this.onChange();
       if (this.stage === 'finished') this.dispose();
     }, 50);
   }
@@ -76,6 +78,15 @@ export class Gunrunners {
   dispose(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+  }
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    this.lastTick = Date.now();
+    if (paused) for (const racer of this.racers) {
+      racer.input = { ...NEUTRAL };
+      racer.accelerateSince = null;
+    }
   }
 
   setInput(id: string, input: GunrunnersInput): void {

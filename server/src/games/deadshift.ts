@@ -60,6 +60,8 @@ export class DeadShift {
   private nextSpawn = 0;
   private nextId = 1;
   private timer: NodeJS.Timeout | null = null;
+  private paused = false;
+  private lastTick = 0;
   private disposed = false;
   private leaderboard: DeadshiftLeaderboardEntry[] = [];
   private leaderboardError: string | null = null;
@@ -94,12 +96,12 @@ export class DeadShift {
   }
 
   start(): void {
-    let last = Date.now();
+    this.lastTick = Date.now();
     this.timer = setInterval(() => {
       const now = Date.now();
-      this.advance(Math.min(100, now - last));
-      last = now;
-      this.onChange();
+      if (!this.paused) this.advance(Math.min(100, now - this.lastTick));
+      this.lastTick = now;
+      if (!this.paused) this.onChange();
     }, 50);
   }
 
@@ -107,6 +109,14 @@ export class DeadShift {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.disposed = true;
+  }
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    this.lastTick = Date.now();
+    if (paused) for (const player of this.players) {
+      player.input = { moveX: 0, moveY: 0, aimX: 0, aimY: 0 };
+    }
   }
 
   setInput(id: string, input: DeadshiftInput): void {

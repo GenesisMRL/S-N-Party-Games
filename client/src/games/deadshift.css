@@ -21,7 +21,7 @@
 
 .ds-tv-header strong { color: #d98c61; letter-spacing: .2em; }
 .ds-tv-header strong span { color: #b7c1b2; letter-spacing: normal; }
-.ds-arena { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100dvh - 14rem); margin: 0 auto; background: #090b0b; }
+.ds-arena { display: block; width: min(100%, 1280px); height: auto; max-height: calc(100dvh - 14rem); margin: 0 auto; background: #090b0b; }
 .ds-tv-players span { border-left: 4px solid; padding-left: .5rem; }
 .ds-result { padding: 1rem; text-align: center; }
 .ds-result h1 { color: #db8466; text-transform: uppercase; }

@@ -34,7 +34,7 @@ export function DoodleTv({ view, players, language: lang }: Props) {
       </div>
 
       <div className="dd-main">
-        <DoodleBoard strokes={view.strokes.map((s) => s.points)} />
+        <DoodleBoard strokes={view.strokes} />
 
         <aside className="dd-side">
           {view.stage === 'p1-pick' && view.drawerId && (

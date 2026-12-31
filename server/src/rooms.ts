@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import {
   GAMES,
   ROOM_CODE_LENGTH,
@@ -21,6 +21,8 @@ const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export interface Room {
   code: string;
   hostId: string;
+  remoteToken: string;
+  paused: boolean;
   players: Map<string, Player>;
   phase: RoomState['phase'];
   language: Language;
@@ -47,6 +49,8 @@ export class RoomStore {
     const room: Room = {
       code: this.generateCode(),
       hostId,
+      remoteToken: randomBytes(32).toString('base64url'),
+      paused: false,
       players: new Map(),
       phase: 'lobby',
       language: 'en',
@@ -101,6 +105,7 @@ export function toRoomState(room: Room): RoomState {
     code: room.code,
     players: [...room.players.values()],
     phase: room.phase,
+    paused: room.paused,
     language: room.language,
     selectedGameId: room.selectedGameId,
     game: room.trivia?.view() ?? null,
