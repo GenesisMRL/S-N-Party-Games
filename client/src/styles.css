@@ -747,3 +747,8 @@ a {
 .route-loading { min-height: 100dvh; }
 .game-loading p, .controller-loading { font-size: 1.4rem; opacity: .75; animation: opening-dot 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .game-loading p, .controller-loading { animation: none; } }
+
+/* Netlify injects this badge iframe on deployed pages. */
+iframe#nl-badge-frame {
+  display: none !important;
+}
