@@ -114,7 +114,18 @@ test('QR remote is separate from players and controls paused games', async () =>
     remote.disconnect();
     state = nextState(tv, (value) => value.phase === 'lobby');
     tv.emit('tv:back-to-lobby');
-    await state;
+    const lobby = await state;
+
+    const boltId = lobby.players.find(({ name }) => name === 'Bolt')!.id;
+    assert.equal((await a.emitWithAck('tv:kick-player', boltId)).ok, false);
+    const kicked = once(b, 'player:kicked');
+    state = nextState(tv, (value) => value.players.length === 1);
+    assert.equal((await tv.emitWithAck('tv:kick-player', boltId)).ok, true);
+    await kicked;
+    assert.deepEqual((await state).players.map(({ name }) => name), ['Ash']);
+    assert.equal((await tv.emitWithAck('tv:kick-player', boltId)).ok, false);
+    const rejoined = await b.emitWithAck('player:join', { roomCode: code, name: 'Bolt' });
+    assert.equal(rejoined.ok, true, rejoined.error);
   } finally {
     sockets.forEach((socket) => socket.disconnect());
     await new Promise<void>((resolve, reject) => httpServer.close((error) => error ? reject(error) : resolve()));
@@ -192,11 +203,11 @@ test('Trivia tower decay stops during pause and restarts on resume', async () =>
     scores.set('a', 1000); scores.set('b', 1000);
     Reflect.get(game, 'nextQuestion').call(game);
     game.setPaused(true);
-    const score = game.view().scores.a;
+    const score = scores.get('a')!;
     await delay(350);
-    assert.equal(game.view().scores.a, score);
+    assert.equal(scores.get('a'), score);
     game.setPaused(false);
     await delay(320);
-    assert.ok(game.view().scores.a < score);
+    assert.ok(scores.get('a')! < score);
   } finally { game.dispose(); }
 });

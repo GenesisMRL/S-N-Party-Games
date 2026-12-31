@@ -21,6 +21,7 @@ import { RoomThemeButton, useRoomTheme } from '../lib/roomTheme';
 import { Character } from '../games/Character';
 import { PauseContext } from '../games/useCountdown';
 import { GameAudio, doodleAudioCue, paranormalAudioCue } from '../games/GameAudio';
+import { KickButton, ManagePlayers } from './KickButton';
 import { PartyAwards, SessionScoreboard } from './SessionScoreboard';
 import './hub.css';
 
@@ -281,6 +282,7 @@ export function TvScreen() {
         </PauseContext.Provider>
         {gameFinished && <PartyAwards session={room.session} players={room.players} language={lang} />}
         {room.paused && <div className="pause-banner" role="status">{t(lang, 'paused')}</div>}
+        {room.paused && <ManagePlayers players={room.players} language={lang} disabled={!connected} />}
         <div className={`tv-actions${gameFinished ? ' tv-actions-finished' : ''}`}>
           <button type="button" className="btn back-to-lobby" onClick={() => socket.emit('tv:back-to-lobby')}>
             {t(lang, gameFinished ? 'returnToLobby' : 'backToLobby')}
@@ -319,6 +321,7 @@ export function TvScreen() {
             <li key={player.id} className="chip character-name">
               <Character player={player} />
               {player.name}
+              <KickButton player={player} language={lang} disabled={!connected} onError={setSetupError} />
             </li>
           ))}
         </ul>

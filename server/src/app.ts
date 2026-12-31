@@ -217,6 +217,23 @@ function closeRoom(room: Room, reason: string): void {
   deleteRoomSnapshot(room.code, room.hostResumeToken).catch((error: unknown) => console.error(`Unable to delete room ${room.code}:`, error));
 }
 
+function removePlayer(room: Room, playerId: string): void {
+  const socketId = room.playerSockets.get(playerId);
+  room.players.delete(playerId);
+  room.playerSockets.delete(playerId);
+  if (socketId) room.socketPlayers.delete(socketId);
+  room.playerResumeTokens.delete(playerId);
+  room.trivia?.removePlayer(playerId);
+  room.paranormal?.removePlayer(playerId);
+  room.doodle?.removePlayer(playerId);
+  room.deadshift?.removePlayer(playerId);
+  room.gunrunners?.removePlayer(playerId);
+  room.tower?.removePlayer(playerId);
+  room.reactionRace?.removePlayer(playerId);
+  delete room.towerSetup.teams[playerId];
+  broadcastGames(room);
+}
+
 io.on('connection', (socket: AppSocket) => {
   const controlledRoom = () => rooms.findHostedBy(socket.id) ?? rooms.get(remoteRooms.get(socket.id) ?? '');
   socket.use(([event, ...args], next) => {
@@ -430,6 +447,25 @@ io.on('connection', (socket: AppSocket) => {
     room.phase = 'lobby';
     room.paused = false;
     broadcastState(room);
+  });
+
+  socket.on('tv:kick-player', (playerId, ack) => {
+    const room = controlledRoom();
+    if (!room) return ack({ ok: false, error: 'Only the TV or its paired remote can remove players.' });
+    if (typeof playerId !== 'string' || !room.players.has(playerId)) return ack({ ok: false, error: 'That player is no longer in the room.' });
+    const socketId = room.playerSockets.get(playerId);
+    if (socketId) {
+      const pending = pendingDisconnects.get(socketId);
+      if (pending) clearTimeout(pending);
+      pendingDisconnects.delete(socketId);
+    }
+    removePlayer(room, playerId);
+    const kicked = socketId ? io.sockets.sockets.get(socketId) : undefined;
+    if (kicked) {
+      kicked.leave(room.code);
+      kicked.emit('player:kicked');
+    }
+    ack({ ok: true, data: null });
   });
 
   socket.on('tv:reset-session', (ack) => {
@@ -688,21 +724,7 @@ io.on('connection', (socket: AppSocket) => {
 
       const joined = rooms.findJoinedBy(socket.id);
       const playerId = joined && rooms.playerIdForSocket(joined, socket.id);
-      if (joined && playerId && joined.playerSockets.get(playerId) === socket.id) {
-        joined.players.delete(playerId);
-        joined.playerSockets.delete(playerId);
-        joined.socketPlayers.delete(socket.id);
-        joined.playerResumeTokens.delete(playerId);
-        joined.trivia?.removePlayer(playerId);
-        joined.paranormal?.removePlayer(playerId);
-        joined.doodle?.removePlayer(playerId);
-        joined.deadshift?.removePlayer(playerId);
-        joined.gunrunners?.removePlayer(playerId);
-        joined.tower?.removePlayer(playerId);
-        joined.reactionRace?.removePlayer(playerId);
-        delete joined.towerSetup.teams[playerId];
-        broadcastState(joined);
-      }
+      if (joined && playerId && joined.playerSockets.get(playerId) === socket.id) removePlayer(joined, playerId);
     };
     const isJoinedPlayer = rooms.findJoinedBy(socket.id);
     const isRecoverableController = recoverableReasons.has(reason) && (rooms.findHostedBy(socket.id) || remoteRooms.has(socket.id));

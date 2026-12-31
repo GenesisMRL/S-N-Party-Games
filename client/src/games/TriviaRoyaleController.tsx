@@ -20,7 +20,9 @@ interface Props {
 
 const LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
-export function TriviaRoyaleController({ playerId, players, view, language: lang, onAction }: Props) {
+export function TriviaRoyaleController({ playerId, players, view: roomView, language: lang, onAction }: Props) {
+  // Questions and themes follow this phone's language, which may differ from the TV's.
+  const view = { ...roomView, ...(roomView.translations?.[lang] ?? {}) };
   const [error, setError] = useState<string | null>(null);
   const [betInput, setBetInput] = useState('');
   const remaining = useCountdown(view.endsInMs);

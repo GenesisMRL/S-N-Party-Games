@@ -18,7 +18,8 @@ npm run dev
 - Open `http://localhost:5173` on the TV and choose **Start a room**. The QR code appears on screen.
 - Scan the QR code with a phone on the same Wi-Fi network. The phone opens the controller page and asks for a name.
 - Pick a game on the TV and press start once the player count is in range.
-- To control the TV from a phone without joining as a player, scan the separate **TV remote** QR code. The remote can configure and start games, pause or resume a game, and return to the lobby. Anyone with this private QR code can control the room, so share it only with trusted people.
+- To control the TV from a phone without joining as a player, scan the separate **TV remote** QR code. The remote can configure and start games, pause or resume a game, return to the lobby, and remove players.
+- The TV can remove a player from its lobby list (✕, then confirm), or from the player list shown while a game is paused. The remote can remove players at any time. Removed players see a notice on their phone and can join again straight away. Anyone with this private QR code can control the room, so share it only with trusted people.
 - Rooms start in **Island day**. The TV or its paired remote can switch to **Island night** at any time. The theme applies to the whole room, including players who join later, and stays selected when you return to the lobby.
 
 When opened on `localhost`, the TV uses the server's LAN address for the join link. Otherwise it uses the address shown in the TV browser. If a local QR code points at the wrong address, check that the TV and phones share a network.
@@ -85,17 +86,19 @@ Each player gets a randomly generated character on joining. The TV uses it in th
 
 Everyone answers multiple-choice questions on their phone. The TV and phones show the rules before each of the three acts. The TV host or paired remote starts the act, and a countdown appears on both screens for timed stages.
 
-**Act 1: Theme rounds.** Three rounds of 6 questions each. At the start of each round, players vote on a theme from three options (most votes wins, ties are random). Correct answers score 500–1000 points, more for answering faster. A wrong answer or no answer scores 0. Nobody is eliminated.
+On the TV, scores stay visible in a side panel for the whole game. Each question and its result (correct answer, vote counts and the fastest correct player) appear as a pop-up over the studio.
 
-**Act 2: High stakes.** Six random questions. Before each question, only its theme is shown, and each player bets any whole number of points they have (up to their full score). A correct answer doubles the bet. A wrong answer or no answer loses the bet.
+**Act 1: Theme rounds.** Three rounds of 6 questions each. At the start of each round, players vote on a theme from three options (most votes wins, ties are random). The easy **General Knowledge** theme is always one of the options while it still has questions. Correct answers score 500–1000 points, more for answering faster. A wrong answer or no answer scores 0. Nobody is eliminated.
 
-**Act 3: The tower.** Each player's tower is as tall as their points. Random questions follow with no question cap. Every question has a 10-second answer window. While it is open, each tower slowly shrinks until its owner answers, and a wrong answer knocks an extra 10% off the answerer's tower. The window ends early only when every player still in the game has answered. The fastest correct answerer picks another tower to topple (-15%).
+**Act 2: High stakes.** Six random questions, half of them from General Knowledge on average. Before each question, only its theme is shown, and each player bets any whole number of points they have (up to their full score). A correct answer doubles the bet. A wrong answer or no answer loses the bet.
 
-After each question, any tower below 1 point falls and that player is out. If every tower falls on the same question, the tallest tower before that question survives (ties are broken at random). The game ends when one tower is left standing, and that player wins. Players who leave mid-game keep their score and stop playing.
+**Act 3: The tower.** Towers are measured in blocks. The leader after Act 2 starts with 100 blocks, and everyone else gets 40–100 in proportion to their points. Random questions follow with no question cap. Every question has a 10-second answer window. While it is open, each tower loses blocks until its owner answers: 2 blocks per second, plus 0.5 more per second with every question. A wrong answer knocks off 10 blocks. The window ends early only when every player still in the game has answered. The fastest correct answerer picks another tower to topple (-15 blocks). Because damage is fixed and the decay keeps speeding up, towers always fall eventually.
 
-The rules are a first pass and can be tuned. Question timers for acts 1 and 2 are 15s, and the topple pick is 10s. Decay, penalty, and elimination constants are at the top of the engine. Engine: [server/src/games/trivia-royale.ts](server/src/games/trivia-royale.ts). Questions: [server/src/games/trivia-questions.ts](server/src/games/trivia-questions.ts), with one file per category in [server/src/games/trivia-bank/](server/src/games/trivia-bank/). The bank has 10 categories with about 100 bilingual questions each.
+After each question, any tower that reaches 0 blocks falls and that player is out. If every tower falls on the same question, the tallest tower before that question survives (ties are broken at random). The game ends when one tower is left standing, and that player wins. Players who leave mid-game keep their score and stop playing.
 
-**Language.** The host picks English or Portuguese (pt-PT) in the TV lobby. The language applies to the TV, phone controllers, question text, and theme names for that room. It can only be changed in the lobby. UI strings live in [shared/src/i18n.ts](shared/src/i18n.ts).
+The rules are a first pass and can be tuned. Question timers for acts 1 and 2 are 15s, and the topple pick is 10s. Decay, penalty, and elimination constants are at the top of the engine. Engine: [server/src/games/trivia-royale.ts](server/src/games/trivia-royale.ts). Questions: [server/src/games/trivia-questions.ts](server/src/games/trivia-questions.ts), with one file per category in [server/src/games/trivia-bank/](server/src/games/trivia-bank/). The bank has 10 categories with about 100 bilingual questions each, plus 150 easy General Knowledge questions.
+
+**Language.** The host picks English or Portuguese (pt-PT) in the TV lobby. The language applies to the TV and is the default for phones. It can only be changed in the lobby. Each phone can also choose its own language on the join screen or in the phone lobby. The choice is remembered on that device, and Trivia questions and answers on that phone use it too. Doodle Duel words always use the room language, because guesses are checked against them. UI strings live in [shared/src/i18n.ts](shared/src/i18n.ts).
 
 ### Paranormal Village
 

@@ -9,6 +9,7 @@ import { socket } from '../lib/socket';
 import { RoomThemeButton, useRoomTheme } from '../lib/roomTheme';
 import { ParanormalLobbySetup } from '../games/ParanormalTv';
 import { TriviaRules } from '../games/TriviaRoyaleTv';
+import { ManagePlayers } from './KickButton';
 
 export function TvRemote() {
   const { code = '' } = useParams();
@@ -89,6 +90,7 @@ export function TvRemote() {
         {t(lang, room.paused ? 'resume' : 'pause')}
       </button>
       <button className="btn back-to-lobby" type="button" disabled={!connected} onClick={() => socket.emit('tv:back-to-lobby')}>{t(lang, gameFinished ? 'returnToLobby' : 'backToLobby')}</button>
+      <ManagePlayers players={room.players} language={lang} disabled={!connected} />
     </div> : <>
       <div className="language-toggle">
         {LANGUAGES.map((language: Language) => <button key={language} className={`btn ${lang === language ? 'primary' : ''}`} type="button" aria-pressed={lang === language} onClick={() => socket.emit('tv:set-language', language, done)}>{LANGUAGE_LABELS[language]}</button>)}
@@ -108,6 +110,7 @@ export function TvRemote() {
         })}</ul>{!towerReady && <p className="error">{t(lang, 'tbTeamsNeeded')}</p>}</>}
       </section>}
       <button type="button" className="btn primary start" disabled={!connected || !canStart} onClick={start}>{selected ? t(lang, 'startGame', { name: selected.name }) : t(lang, 'pickGameToStart')}</button>
+      <ManagePlayers players={room.players} language={lang} disabled={!connected} />
     </>}
   </main>;
 }

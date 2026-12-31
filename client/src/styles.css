@@ -748,6 +748,40 @@ a {
 .game-loading p, .controller-loading { font-size: 1.4rem; opacity: .75; animation: opening-dot 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .game-loading p, .controller-loading { animation: none; } }
 
+.kick-button {
+  margin-inline-start: .45rem;
+  min-width: 1.7rem;
+  height: 1.7rem;
+  padding: 0 .45rem;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 800;
+  color: var(--muted, inherit);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  cursor: pointer;
+  transition: background .2s, color .2s;
+}
+.kick-button:hover, .kick-button:focus-visible { color: #fff; background: #c0392b; }
+.kick-button.confirming { color: #fff; background: #c0392b; animation: kick-pulse .8s ease-in-out infinite alternate; }
+.kick-button:disabled { opacity: .4; cursor: not-allowed; }
+@keyframes kick-pulse { to { box-shadow: 0 0 0 4px #c0392b55; } }
+.manage-players {
+  width: min(100%, 32rem);
+  margin: 1rem auto 0;
+  padding: .85rem 1rem;
+  border-radius: 14px;
+  background: var(--panel-soft);
+  text-align: start;
+}
+.manage-players h3 { margin: 0 0 .5rem; font-size: 1rem; }
+.manage-players ul { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.manage-players li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.manage-players .error { margin: .5rem 0 0; }
+.phone-language { justify-content: center; margin-block: .75rem; }
+@media (prefers-reduced-motion: reduce) { .kick-button.confirming { animation: none; } }
+
 /* Netlify injects this badge iframe on deployed pages. */
 iframe#nl-badge-frame {
   display: none !important;

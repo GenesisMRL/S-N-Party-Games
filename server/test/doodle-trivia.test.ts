@@ -121,3 +121,28 @@ test('Trivia reveals the first correct player only after a question closes', () 
     assert.equal(game.view().reveal?.firstCorrectId, 'c');
   } finally { game.dispose(); }
 });
+
+test('Trivia Act 3 towers use fixed blocks so a tower can fall and the game ends', () => {
+  const game = new TriviaRoyale(['a', 'b'], 'en', () => {});
+  const scores = Reflect.get(game, 'scores') as Map<string, number>;
+  try {
+    game.start();
+    scores.set('a', 300); scores.set('b', 0);
+    Reflect.get(game, 'showRules').call(game, 3);
+    assert.deepEqual(game.view().scores, { a: 100, b: 40 });
+    game.continueRules(3);
+    const view = game.view();
+    assert.equal(view.stage, 'question');
+    assert.equal(view.translations.en.question?.choices.length, 4);
+    assert.equal(view.translations.pt.question?.choices.length, 4);
+    const wrong = (Reflect.get(game, 'question').correctIndex + 1) % 4;
+    scores.set('b', 5);
+    game.answer('a', wrong);
+    game.answer('b', wrong);
+    assert.ok(scores.get('a')! <= 90 && scores.get('a')! > 85);
+    assert.equal(scores.get('b'), 0);
+    Reflect.get(game, 'afterReveal').call(game);
+    assert.equal(game.view().stage, 'finished');
+    assert.deepEqual(game.view().winnerIds, ['a']);
+  } finally { game.dispose(); }
+});

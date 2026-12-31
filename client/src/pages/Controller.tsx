@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { GAMES, MAX_NAME_LENGTH, TOWER_TEAM_COLORS, TOWER_TEAM_SYMBOLS, localizeServerError, t, type DoodleAction, type DoodlePrivateView, type ParanormalAction, type ParanormalPrivateView, type Result, type RoomPreview, type RoomState } from '@sn-party-games/shared';
+import { GAMES, LANGUAGES, LANGUAGE_LABELS, MAX_NAME_LENGTH, TOWER_TEAM_COLORS, TOWER_TEAM_SYMBOLS, localizeServerError, t, type DoodleAction, type Language, type DoodlePrivateView, type ParanormalAction, type ParanormalPrivateView, type Result, type RoomPreview, type RoomState } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
 import { useRoomTheme } from '../lib/roomTheme';
 import type { TriviaAction } from '../games/TriviaRoyaleController';
@@ -17,6 +17,20 @@ const ReactionRaceController = lazy(() => import('../games/ReactionRace').then((
 
 const NAME_STORAGE_KEY = 'sn-party-games:player-name';
 const RESUME_TOKEN_PREFIX = 'sn-party-games:resume:';
+const LANGUAGE_STORAGE_KEY = 'sn-party-games:phone-language';
+
+function storedLanguage(): Language | null {
+  const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+  return LANGUAGES.includes(stored as Language) ? stored as Language : null;
+}
+
+/** Lets each phone pick its own language; the TV keeps the room language. */
+function PhoneLanguage({ value, onChange }: { value: Language; onChange: (language: Language) => void }) {
+  return <div className="language-toggle phone-language" role="group" aria-label={t(value, 'phoneLanguage')}>
+    {LANGUAGES.map((code) => <button key={code} type="button" className={`btn ${value === code ? 'primary' : ''}`}
+      aria-pressed={value === code} onClick={() => onChange(code)}>{LANGUAGE_LABELS[code]}</button>)}
+  </div>;
+}
 
 export function Controller() {
   const { code = '' } = useParams();
@@ -30,10 +44,16 @@ export function Controller() {
   const [doodleSecret, setDoodleSecret] = useState<DoodlePrivateView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [closedReason, setClosedReason] = useState<string | null>(null);
+  const [kicked, setKicked] = useState(false);
+  const [phoneLanguage, setPhoneLanguage] = useState<Language | null>(storedLanguage);
   const [connected, setConnected] = useState(socket.connected);
   useRoomTheme(room?.theme ?? preview?.theme);
   useControllerHaptics(room, playerId, secret, doodleSecret);
-  const lang = room?.language ?? preview?.language ?? 'en';
+  const lang = phoneLanguage ?? room?.language ?? preview?.language ?? 'en';
+  const choosePhoneLanguage = (language: Language) => {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+    setPhoneLanguage(language);
+  };
   const languageRef = useRef(lang);
   languageRef.current = lang;
 
@@ -96,7 +116,16 @@ export function Controller() {
     socket.on('room:state', onState);
     socket.on('paranormal:private', onSecret);
     socket.on('doodle:private', onDoodleSecret);
+    const onKicked = () => {
+      localStorage.removeItem(`${RESUME_TOKEN_PREFIX}${roomCode}`);
+      setKicked(true);
+      setPlayerId(null);
+      setRoom(null);
+      setSecret(null);
+      setDoodleSecret(null);
+    };
     socket.on('room:closed', onClosed);
+    socket.on('player:kicked', onKicked);
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.connect();
@@ -107,6 +136,7 @@ export function Controller() {
       socket.off('paranormal:private', onSecret);
       socket.off('doodle:private', onDoodleSecret);
       socket.off('room:closed', onClosed);
+      socket.off('player:kicked', onKicked);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.disconnect();
@@ -132,6 +162,7 @@ export function Controller() {
       resumeToken: localStorage.getItem(`${RESUME_TOKEN_PREFIX}${roomCode}`) ?? undefined,
     }, (result) => {
       if (result.ok) {
+        setKicked(false);
         localStorage.setItem(NAME_STORAGE_KEY, trimmed);
         localStorage.setItem(`${RESUME_TOKEN_PREFIX}${roomCode}`, result.data.resumeToken);
         setPlayerId(result.data.playerId);
@@ -193,9 +224,21 @@ export function Controller() {
     );
   }
 
+  if (kicked && (!playerId || !room)) {
+    return (
+      <main className="mobile-controller controller center">
+        <h1>{t(lang, 'kickedTitle')}</h1>
+        <p className="muted">{t(lang, 'kickedHint', { code: roomCode })}</p>
+        <button type="button" className="btn primary" onClick={() => setKicked(false)}>{t(lang, 'joinAgain')}</button>
+        <Link to="/">{t(lang, 'backHome')}</Link>
+      </main>
+    );
+  }
+
   if (!playerId || !room) {
     return (
       <main className="mobile-controller controller center">
+        <PhoneLanguage value={lang} onChange={choosePhoneLanguage} />
         <p className="eyebrow">{t(lang, 'roomLabel')}</p>
         <h1 className="room-code-big">{roomCode}</h1>
         <form className="stack" onSubmit={handleJoin}>
@@ -303,6 +346,7 @@ export function Controller() {
           <p className="eyebrow">{t(lang, 'youreIn', { name: room.players.find((p) => p.id === playerId)?.name ?? '' })}</p>
           <h1>{selectedGame ? selectedGame.name : t(lang, 'waitingForGame')}</h1>
           <p className="muted">{selectedGame ? selectedGame.description[lang] : t(lang, 'hostPicking')}</p>
+          <PhoneLanguage value={lang} onChange={choosePhoneLanguage} />
           {selectedGame?.id === 'tower-blasters' && room.towerSetup.teamCount > 0 && <>
             <p>{t(lang, 'tbChooseTeam')}</p>
             <div className="tb-mode-options">

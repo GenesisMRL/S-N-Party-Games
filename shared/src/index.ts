@@ -131,7 +131,7 @@ export interface TriviaRoyaleView {
   leftIds: string[];
   /** Act 3 players whose towers fell too low to keep playing. */
   eliminatedIds: string[];
-  /** Points for each player. In act 3 these are tower heights. */
+  /** Points for each player. In act 3 these are tower heights in blocks (0 to TRIVIA_TOWER_MAX). */
   scores: Record<string, number>;
   reveal: {
     correctIndex: number;
@@ -149,7 +149,19 @@ export interface TriviaRoyaleView {
   /** Player picking a tower to topple during the target stage. */
   targetPickerId: string | null;
   winnerIds: string[];
+  /** Theme names and the current question in every language, so each phone can use its own. */
+  translations: Record<Language, TriviaLocalized>;
 }
+
+export interface TriviaLocalized {
+  theme: string | null;
+  themeOptions: string[] | null;
+  question: { text: string; choices: string[] } | null;
+}
+
+/** Act 3 towers start between these heights (blocks), scaled by each player's act 2 score. */
+export const TRIVIA_TOWER_MIN_START = 40;
+export const TRIVIA_TOWER_MAX = 100;
 
 export * from './i18n.js';
 export * from './paranormal.js';
@@ -217,6 +229,8 @@ export interface ClientToServerEvents {
   'tv:trivia-continue': (act: TriviaAct, ack: (result: Result<null>) => void) => void;
   'tv:back-to-lobby': () => void;
   'tv:reset-session': (ack: (result: Result<null>) => void) => void;
+  /** TV or paired remote removes a player from the room. They may join again. */
+  'tv:kick-player': (playerId: string, ack: (result: Result<null>) => void) => void;
   'player:join': (
     payload: { roomCode: string; name: string; resumeToken?: string },
     ack: (result: Result<{ playerId: string; resumeToken: string; state: RoomState }>) => void,
@@ -250,6 +264,8 @@ export interface ServerToClientEvents {
   'session:heartbeat': () => void;
   'room:state': (state: RoomState) => void;
   'room:closed': (reason: string) => void;
+  /** Sent to a player's phone after the TV removed them from the room. */
+  'player:kicked': () => void;
   /** Secret Paranormal Village state, sent only to the player it belongs to. */
   'paranormal:private': (view: ParanormalPrivateView) => void;
   /** Secret Doodle Duel state, sent only to the player it belongs to. */

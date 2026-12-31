@@ -1,6 +1,7 @@
-import type { TriviaAct, TriviaRoyaleView, TriviaStage } from '../shared.js';
+import { TRIVIA_TOWER_MAX, TRIVIA_TOWER_MIN_START, type TriviaAct, type TriviaLocalized, type TriviaRoyaleView, type TriviaStage } from '../shared.js';
+import { randomInt } from 'node:crypto';
 import { shuffle } from './random.js';
-import { buildTriviaBank, type TriviaLanguage, type TriviaQuestion } from './trivia-questions.js';
+import { GENERAL_THEME_ID, buildTriviaBank, type TriviaLanguage, type TriviaQuestion, type TriviaTheme } from './trivia-questions.js';
 
 export const THEME_VOTE_MS = 10_000;
 export const BET_MS = 15_000;
@@ -9,15 +10,22 @@ export const QUESTION_MS = 15_000;
 export const ACT3_QUESTION_MS = 10_000;
 export const REVEAL_MS = 5_000;
 export const TARGET_MS = 10_000;
-/** Act 3 tower decay is applied on this interval, compounding to DECAY_PER_SECOND. */
+/** Act 3 tower decay is applied on this interval. */
 export const DECAY_TICK_MS = 250;
-export const DECAY_PER_SECOND = 0.03;
-/** Act 3: a wrong answer multiplies the tower height by this. */
-export const WRONG_MULTIPLIER = 0.9;
-/** Act 3: a successful target multiplies the toppled tower's height by this. */
-export const TARGET_MULTIPLIER = 0.85;
-/** Act 3: a tower below this height falls and its owner is out. */
-export const ELIMINATION_POINTS = 1;
+/**
+ * Act 3 towers lose this many blocks per second until their owner answers. The rate grows with
+ * every question, so even perfect players eventually fall and the game always ends.
+ */
+export const DECAY_BLOCKS_PER_SECOND = 2;
+export const DECAY_GROWTH_PER_QUESTION = 0.5;
+/** Act 3: blocks lost for a wrong answer. */
+export const WRONG_DAMAGE = 10;
+/** Act 3: blocks knocked off a toppled tower. */
+export const TARGET_DAMAGE = 15;
+/** Act 3: a tower that rounds down to 0 blocks falls and its owner is out. */
+export const ELIMINATION_POINTS = 0.5;
+/** Chance that an act 2 or 3 question comes from the easy General Knowledge theme. */
+const GENERAL_SHARE = 0.5;
 
 const ROUNDS = 3;
 const THEME_OPTIONS = 3;
@@ -26,8 +34,6 @@ const ACT2_QUESTIONS = 6;
 /** Act 1 correct answers score between these, scaled by time remaining. */
 const MIN_POINTS = 500;
 const MAX_POINTS = 1000;
-
-const DECAY_TICK_FACTOR = Math.pow(1 - DECAY_PER_SECOND, DECAY_TICK_MS / 1000);
 
 type Reveal = NonNullable<TriviaRoyaleView['reveal']>;
 
@@ -43,9 +49,9 @@ const roundScore = (value: number) => Math.round(value);
  * Trivia Royale, in three acts:
  * 1. Three rounds of six questions. Each round starts with a theme vote. Wrong answers score 0.
  * 2. Six random questions. Players bet points on each one before seeing it. Right doubles the bet, wrong loses it.
- * 3. Towers whose height equals points. Towers decay until the player answers, and wrong answers
- *    shorten them further. The first correct answerer may topple another tower. Towers that fall
- *    below ELIMINATION_POINTS are out, and the game ends when one tower is left.
+ * 3. Towers start at 40-100 blocks, scaled by act 2 points. Towers lose blocks until the player
+ *    answers (faster each question), and wrong answers knock off more. The first correct answerer
+ *    may topple another tower. Towers that reach 0 fall, and the game ends when one tower is left.
  */
 export class TriviaRoyale {
   private readonly order: string[];
@@ -55,7 +61,7 @@ export class TriviaRoyale {
   private readonly used = new Set<TriviaQuestion>();
   private readonly playedThemes = new Set<string>();
   private readonly questions: TriviaQuestion[];
-  private readonly themes: string[];
+  private readonly themes: TriviaTheme[];
 
   private act: TriviaAct = 1;
   private stage: TriviaStage = 'rules';
@@ -83,12 +89,12 @@ export class TriviaRoyale {
 
   constructor(
     playerIds: string[],
-    language: TriviaLanguage,
+    private readonly language: TriviaLanguage,
     private readonly onChange: () => void,
   ) {
     this.order = [...playerIds];
     for (const id of this.order) this.scores.set(id, 0);
-    const bank = buildTriviaBank(language);
+    const bank = buildTriviaBank();
     this.questions = bank.questions;
     this.themes = bank.themes;
   }
@@ -111,6 +117,7 @@ export class TriviaRoyale {
     this.clearTimers();
     this.act = act;
     this.stage = 'rules';
+    if (act === 3) this.buildTowers();
     this.questionNumber = 0;
     this.question = null;
     this.reveal = null;
@@ -153,7 +160,7 @@ export class TriviaRoyale {
     if (this.answers.has(playerId)) return 'You already answered this question.';
 
     const question = this.question;
-    if (!question || !Number.isInteger(choice) || choice < 0 || choice >= question.choices.length) {
+    if (!question || !Number.isInteger(choice) || choice < 0 || choice >= question.choices[this.language].length) {
       return 'Invalid choice.';
     }
 
@@ -163,9 +170,7 @@ export class TriviaRoyale {
     this.answers.set(playerId, { choice, correct, points });
 
     if (correct && this.firstCorrectId === null) this.firstCorrectId = playerId;
-    if (this.act === 3 && !correct) {
-      this.scores.set(playerId, (this.scores.get(playerId) ?? 0) * WRONG_MULTIPLIER);
-    }
+    if (this.act === 3 && !correct) this.damage(playerId, WRONG_DAMAGE);
 
     if (this.allActiveHaveActed(this.answers)) this.resolveQuestion();
     else this.onChange();
@@ -177,7 +182,7 @@ export class TriviaRoyale {
     if (playerId !== this.targetPickerId) return 'Only the first correct answerer can target.';
     if (targetId === playerId || !this.activeIds().includes(targetId)) return 'Pick another player still in the game.';
 
-    this.scores.set(targetId, (this.scores.get(targetId) ?? 0) * TARGET_MULTIPLIER);
+    this.damage(targetId, TARGET_DAMAGE);
     this.targetedId = targetId;
     this.closeTarget();
     return null;
@@ -244,6 +249,14 @@ export class TriviaRoyale {
       ? this.themeOptions.map((_, index) => [...this.votes.values()].filter((vote) => vote === index).length)
       : null;
 
+    const localized = (language: TriviaLanguage): TriviaLocalized => ({
+      theme: this.stage === 'theme-vote' || this.stage === 'finished' ? null : this.question ? this.themeName(this.question.themeId, language) : null,
+      themeOptions: this.stage === 'theme-vote' ? this.themeOptions?.map((id) => this.themeName(id, language)) ?? null : null,
+      question: showQuestion && this.question ? { text: this.question.text[language], choices: this.question.choices[language] } : null,
+    });
+    const translations = { en: localized('en'), pt: localized('pt') };
+    const own = translations[this.language];
+
     return {
       act: this.act,
       stage: this.stage,
@@ -251,12 +264,12 @@ export class TriviaRoyale {
       totalRounds: ROUNDS,
       questionNumber: this.questionNumber,
       totalQuestions: this.totalQuestions(),
-      theme: this.stage === 'theme-vote' || this.stage === 'finished' ? null : this.question?.theme ?? null,
-      themeOptions: this.stage === 'theme-vote' ? this.themeOptions : null,
+      theme: own.theme,
+      themeOptions: own.themeOptions,
       themeVotes: this.stage === 'theme-vote' ? themeVotes : null,
       votedIds: [...this.votes.keys()],
       betIds: [...this.bets.keys()],
-      question: showQuestion && this.question ? { text: this.question.text, choices: this.question.choices } : null,
+      question: own.question,
       endsInMs: this.paused ? this.pausedRemaining : this.endsAt ? Math.max(0, this.endsAt - Date.now()) : null,
       answeredIds: [...this.answers.keys()],
       activeIds: this.activeIds(),
@@ -266,6 +279,7 @@ export class TriviaRoyale {
       reveal: this.reveal,
       targetPickerId: this.stage === 'target' ? this.targetPickerId : null,
       winnerIds: this.winnerIds,
+      translations,
     };
   }
 
@@ -295,12 +309,20 @@ export class TriviaRoyale {
   }
 
   private pickThemeOptions(): string[] {
-    const playable = this.themes.filter((theme) => this.unused(theme).length >= ACT1_QUESTIONS);
-    const pool = playable.length >= THEME_OPTIONS ? playable : this.themes.filter((theme) => this.unused(theme).length > 0);
-    // Unplayed themes first, so the vote keeps offering something new.
+    const ids = this.themes.map(({ id }) => id);
+    const playable = ids.filter((theme) => this.unused(theme).length >= ACT1_QUESTIONS);
+    const pool = playable.length >= THEME_OPTIONS ? playable : ids.filter((theme) => this.unused(theme).length > 0);
+    // Unplayed themes first, so the vote keeps offering something new. The easy theme is always offered while it lasts.
     const fresh = shuffle(pool.filter((theme) => !this.playedThemes.has(theme)));
     const played = shuffle(pool.filter((theme) => this.playedThemes.has(theme)));
-    return [...fresh, ...played].slice(0, THEME_OPTIONS);
+    const ordered = [...fresh, ...played];
+    const general = ordered.indexOf(GENERAL_THEME_ID);
+    if (general > 0) ordered.unshift(...ordered.splice(general, 1));
+    return shuffle(ordered.slice(0, THEME_OPTIONS));
+  }
+
+  private themeName(id: string, language: TriviaLanguage): string {
+    return this.themes.find((theme) => theme.id === id)?.name[language] ?? id;
   }
 
   private resolveVote(): void {
@@ -313,7 +335,7 @@ export class TriviaRoyale {
 
     this.playedThemes.add(theme);
     const themed = shuffle(this.unused(theme));
-    const others = shuffle(this.unused().filter((question) => question.theme !== theme));
+    const others = shuffle(this.unused().filter((question) => question.themeId !== theme));
     this.roundQueue = [...themed, ...others].slice(0, ACT1_QUESTIONS);
     this.questionNumber = 0;
     this.themeOptions = null;
@@ -321,7 +343,7 @@ export class TriviaRoyale {
   }
 
   private nextQuestion(): void {
-    const next = this.act === 1 ? this.roundQueue.shift() : shuffle(this.unused())[0];
+    const next = this.act === 1 ? this.roundQueue.shift() : this.drawQuestion();
     if (!next) {
       this.finish();
       return;
@@ -375,7 +397,7 @@ export class TriviaRoyale {
     }
 
     const question = this.question as TriviaQuestion;
-    const choiceCounts = question.choices.map(
+    const choiceCounts = question.choices[this.language].map(
       (_, choice) => [...this.answers.values()].filter((answer) => answer.choice === choice).length,
     );
     this.reveal = {
@@ -452,9 +474,9 @@ export class TriviaRoyale {
     this.stopDecay();
     if (this.paused) return;
     this.decay = setInterval(() => {
+      const perTick = (DECAY_BLOCKS_PER_SECOND + DECAY_GROWTH_PER_QUESTION * Math.max(0, this.questionNumber - 1)) * DECAY_TICK_MS / 1000;
       for (const id of this.activeIds()) {
-        if (this.answers.has(id)) continue;
-        this.scores.set(id, (this.scores.get(id) ?? 0) * DECAY_TICK_FACTOR);
+        if (!this.answers.has(id)) this.damage(id, perTick);
       }
       this.onChange();
     }, DECAY_TICK_MS);
@@ -488,7 +510,29 @@ export class TriviaRoyale {
   }
 
   private unused(theme?: string): TriviaQuestion[] {
-    return this.questions.filter((question) => !this.used.has(question) && (!theme || question.theme === theme));
+    return this.questions.filter((question) => !this.used.has(question) && (!theme || question.themeId === theme));
+  }
+
+  /** Acts 2 and 3 draw a random question, leaning on the easy General Knowledge theme. */
+  private drawQuestion(): TriviaQuestion | undefined {
+    const general = this.unused(GENERAL_THEME_ID);
+    if (general.length > 0 && randomInt(1000) < GENERAL_SHARE * 1000) return general[randomInt(general.length)];
+    const all = this.unused();
+    return all[randomInt(Math.max(1, all.length))];
+  }
+
+  /** Act 3 towers start at 40-100 blocks relative to the act 2 leader, so everyone can fall. */
+  private buildTowers(): void {
+    const active = this.activeIds();
+    const top = Math.max(0, ...active.map((id) => this.scores.get(id) ?? 0));
+    for (const id of this.order) {
+      const share = top > 0 ? Math.max(0, this.scores.get(id) ?? 0) / top : 1;
+      this.scores.set(id, Math.round(TRIVIA_TOWER_MIN_START + (TRIVIA_TOWER_MAX - TRIVIA_TOWER_MIN_START) * share));
+    }
+  }
+
+  private damage(playerId: string, blocks: number): void {
+    this.scores.set(playerId, Math.max(0, (this.scores.get(playerId) ?? 0) - blocks));
   }
 
   private schedule(ms: number, fn: () => void): void {
