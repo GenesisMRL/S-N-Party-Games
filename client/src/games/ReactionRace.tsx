@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  REACTION_RACE_DISTANCE, t,
+  REACTION_RACE_DISTANCE, localizeServerError, t,
   type Language, type Player, type ReactionRacer, type ReactionRaceView, type ReactionScenario, type TranslationKey,
 } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
@@ -104,7 +104,7 @@ export function ReactionRaceController({ view, playerId, language: lang, connect
     socket.timeout(4000).emit('player:reaction', { round: view.round }, (err, result) => {
       setPending(false);
       if (err) setError(t(lang, 'connectionExpired'));
-      else if (!result.ok) setError(result.error);
+      else if (!result.ok) setError(localizeServerError(lang, result.error));
     });
   }
 

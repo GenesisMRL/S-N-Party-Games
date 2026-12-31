@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { t, type Language, type Player, type TranslationKey, type TriviaRoyaleView } from '@sn-party-games/shared';
+import { localizeServerError, t, type Language, type Player, type TranslationKey, type TriviaRoyaleView } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
 import { Character } from './Character';
 import { useCountdown } from './useCountdown';
@@ -30,7 +30,7 @@ export function TriviaRules({ view, lang, canContinue }: { view: TriviaRoyaleVie
         socket.timeout(4000).emit('tv:trivia-continue', view.act, (err, result) => {
           setPending(false);
           if (err) setError(t(lang, 'connectionExpired'));
-          else if (!result.ok) setError(result.error);
+          else if (!result.ok) setError(localizeServerError(lang, result.error));
         });
       }}>{t(lang, 'triviaContinue')}</button>}
     {error && <p className="error" role="alert">{error}</p>}
@@ -50,7 +50,9 @@ export function TriviaRoyaleTv({ view, players, language: lang, canContinue }: P
   const ranked = [...players].sort((a, b) => (view.scores[b.id] ?? 0) - (view.scores[a.id] ?? 0));
 
   const counter =
-    view.totalQuestions === null
+    view.stage === 'theme-vote'
+      ? t(lang, 'themeVoteShort')
+      : view.totalQuestions === null
       ? t(lang, 'questionOpen', { number: view.questionNumber })
       : t(lang, 'questionOf', { number: view.questionNumber, total: view.totalQuestions });
   const roundPart = view.act === 1 ? `${t(lang, 'roundOf', { round: view.round ?? 0, total: view.totalRounds })} · ` : '';
@@ -176,6 +178,7 @@ function Deltas({ view, nameOf, ranked, lang }: SubProps) {
     <ul className="scoreboard">
       {ranked.map((p) => {
         const delta = Math.round(reveal.deltas[p.id] ?? 0);
+        const score = Math.round(view.scores[p.id] ?? 0);
         const note =
           reveal.targetedId === p.id
             ? t(lang, 'toppled')
@@ -185,10 +188,8 @@ function Deltas({ view, nameOf, ranked, lang }: SubProps) {
         return (
           <li key={p.id}>
             <span className="character-name"><Character player={p} />{nameOf(p.id)}</span>
-            <small>{note}</small>
-            <strong className={delta < 0 ? 'delta-neg' : delta > 0 ? 'delta-pos' : ''}>
-              {delta > 0 ? `+${delta}` : delta}
-            </strong>
+            <small>{note}{note && ' · '}{t(lang, 'scoreDelta', { delta: delta > 0 ? `+${delta}` : delta })}</small>
+            <strong>{score}</strong>
           </li>
         );
       })}

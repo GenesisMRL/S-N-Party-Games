@@ -8,6 +8,7 @@ import {
   type Player,
 } from '@sn-party-games/shared';
 import { useCountdown } from './useCountdown';
+import { TriviaClock } from './TriviaRoyaleTv';
 import { DoodleBoard } from './DoodleBoard';
 import './doodle.css';
 
@@ -26,7 +27,6 @@ export function DoodleController({ playerId, players, view, secret, language: la
   const [guess, setGuess] = useState('');
   const [tool, setTool] = useState<'draw' | 'erase'>('draw');
   const remaining = useCountdown(view.endsInMs);
-  const seconds = remaining === null ? null : Math.ceil(remaining / 1000);
 
   // A drawn line only lasts for its own turn, so drop it when the turn moves on.
   useEffect(() => {
@@ -52,7 +52,7 @@ export function DoodleController({ playerId, players, view, secret, language: la
   const header = (
     <div className="dd-bar">
       <span>{view.phase === 1 ? t(lang, 'doodleTitlePhase1') : t(lang, 'doodleTitlePhase2')}</span>
-      {seconds !== null && <span className="timer">{seconds}</span>}
+      <TriviaClock remaining={remaining} lang={lang} />
     </div>
   );
 

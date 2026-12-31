@@ -64,6 +64,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+  max-height: 9rem;
+  overflow-y: auto;
 }
 
 .dd-guesses li.ok {
@@ -134,6 +136,8 @@
   max-width: 100%;
 }
 
+.dd-controller { width: 100%; }
+
 .dd-role {
   font-weight: 700;
   margin: 0;
@@ -153,5 +157,19 @@
 @media (max-width: 800px) {
   .dd-main {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .dd-controller .dd-board {
+    width: min(100%, calc(100dvh - 25rem));
+    max-width: 100%;
+  }
+}
+
+@media (max-height: 700px) {
+  .dd-controller .dd-board {
+    width: min(62vw, calc(100dvh - 22rem));
+    max-width: 100%;
   }
 }

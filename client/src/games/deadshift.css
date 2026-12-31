@@ -10,6 +10,8 @@
   border: 1px solid #545b4b;
 }
 
+.ds-tv { width: 100%; }
+
 .ds-tv-header, .ds-tv-players {
   display: flex;
   justify-content: space-between;
@@ -21,7 +23,7 @@
 
 .ds-tv-header strong { color: var(--accent); letter-spacing: .2em; }
 .ds-tv-header strong span { color: var(--muted); letter-spacing: normal; }
-.ds-arena { display: block; width: min(100%, 1280px); height: auto; max-height: calc(100dvh - 14rem); margin: 0 auto; background: #090b0b; }
+.ds-arena { display: block; width: min(100%, 1800px); height: auto; max-height: calc(100dvh - 11rem); margin: 0 auto; background: #090b0b; }
 .ds-tv-players span { border-left: 4px solid; padding: .35rem .65rem; background: var(--panel-raised); border-radius: 6px; }
 .ds-result { padding: 1rem; text-align: center; }
 .ds-result h1 { color: var(--accent); text-transform: uppercase; }
@@ -61,11 +63,15 @@
 .ds-health { display: grid; justify-items: center; gap: .2rem; }
 .ds-health meter { width: min(65%, 17rem); height: .85rem; }
 .ds-status strong { color: var(--accent); }
-.ds-hint { color: #c1d2cd; text-align: center; font-size: .8rem; }
+.ds-hint { color: #e9f2eb; text-align: center; font-size: .95rem; line-height: 1.35; }
 .ds-sticks { display: flex; justify-content: space-around; align-items: end; gap: .5rem; flex: 1; padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
 .ds-shop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; overflow-y: auto; padding-bottom: 2rem; }
 .ds-shop h3 { grid-column: 1 / -1; margin: .8rem 0 0; color: var(--accent); text-align: left; }
 .ds-shop button { text-align: left; font-size: .9rem; }
+@media (max-height: 700px) and (orientation: portrait) {
+  .ds-status { padding: .5rem .25rem; }
+  .ds-sticks { flex: none; padding-block: .5rem max(1rem, env(safe-area-inset-bottom)); }
+}
 @media (orientation: landscape) and (max-height: 500px) {
   .ds-controller { padding-block: .35rem; }
   .ds-status { padding: .35rem .25rem; grid-template-columns: repeat(2, 1fr); align-items: center; }

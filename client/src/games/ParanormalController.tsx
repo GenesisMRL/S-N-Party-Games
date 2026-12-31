@@ -10,6 +10,7 @@ import {
   type Player,
 } from '@sn-party-games/shared';
 import { useCountdown } from './useCountdown';
+import { TriviaClock } from './TriviaRoyaleTv';
 import { roleDesc, roleName } from './paranormal-labels';
 import './paranormal.css';
 
@@ -37,7 +38,6 @@ const NIGHT_STAGES: ParanormalStage[] = [
 export function ParanormalController({ playerId, players, view, secret, language: lang, onAction }: Props) {
   const [error, setError] = useState<string | null>(null);
   const remaining = useCountdown(view.endsInMs);
-  const seconds = remaining === null ? null : Math.ceil(remaining / 1000);
 
   const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? t(lang, 'someone');
 
@@ -65,7 +65,7 @@ export function ParanormalController({ playerId, players, view, secret, language
   const header = (
     <div className="pv-bar">
       <span>{roleName(lang, secret.role)}</span>
-      {seconds !== null && <span className="timer">{seconds}</span>}
+      <TriviaClock remaining={remaining} lang={lang} />
     </div>
   );
 
@@ -123,7 +123,7 @@ function PhaseBody({ view, secret, playerId, lang, nameOf, onAction }: PhaseProp
         <p className="muted">{t(lang, 'pvRolesPhone')}</p>
         {secret.canAct && (
           <button type="button" className="btn primary" onClick={() => onAction({ type: 'ready' })}>
-            {t(lang, 'pvReadyButton')}
+            {t(lang, 'pvReadyToVote')}
           </button>
         )}
       </>

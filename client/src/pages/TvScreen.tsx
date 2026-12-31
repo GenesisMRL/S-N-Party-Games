@@ -1,8 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   GAMES,
+  localizeServerError,
   DEADSHIFT_TEAM_NAME_LENGTH,
   LANGUAGES,
   LANGUAGE_LABELS,
@@ -38,12 +39,14 @@ export function TvScreen() {
   const [remoteToken, setRemoteToken] = useState<string | null>(null);
   const [remoteQr, setRemoteQr] = useState<string | null>(null);
   useRoomTheme(room?.theme);
+  const languageRef = useRef(room?.language ?? 'en');
+  languageRef.current = room?.language ?? 'en';
 
   const createRoom = useCallback(() => {
     setError(null);
     socket.emit('tv:create-room', (result) => {
       if (result.ok) setRoom(result.data);
-      else setError(result.error);
+      else setError(localizeServerError(room?.language ?? 'en', result.error));
     });
   }, []);
 
@@ -63,7 +66,7 @@ export function TvScreen() {
     const onDisconnect = () => setConnected(false);
     const onClosed = (reason: string) => {
       setRoom(null);
-      setError(reason);
+      setError(localizeServerError(languageRef.current, reason));
     };
 
     socket.on('room:state', onState);
@@ -107,7 +110,7 @@ export function TvScreen() {
     if (!room?.code || !connected) return;
     socket.emit('tv:remote-token', (result) => {
       if (result.ok) setRemoteToken(result.data);
-      else setSetupError(result.error);
+      else setSetupError(localizeServerError(room?.language ?? 'en', result.error));
     });
   }, [room?.code, connected]);
 
@@ -149,6 +152,14 @@ export function TvScreen() {
     </aside>
   );
   const selectedGame = GAMES.find((game) => game.id === room.selectedGameId);
+  const gameFinished =
+    room.game?.stage === 'finished' ||
+    room.paranormal?.stage === 'finished' ||
+    room.doodle?.stage === 'finished' ||
+    room.deadshift?.stage === 'finished' ||
+    room.gunrunners?.stage === 'finished' ||
+    room.tower?.stage === 'finished' ||
+    room.reactionRace?.stage === 'finished';
   const isParanormal = selectedGame?.id === 'paranormal-village';
   const isDeadshift = selectedGame?.id === 'deadshift';
   const isTower = selectedGame?.id === 'tower-blasters';
@@ -165,7 +176,7 @@ export function TvScreen() {
     setSetupError(null);
     if (!isDeadshift) return socket.emit('tv:start-game');
     socket.emit('tv:set-deadshift-team', teamName, (result) => {
-      if (!result.ok) setSetupError(result.error);
+      if (!result.ok) setSetupError(localizeServerError(lang, result.error));
       else socket.emit('tv:start-game');
     });
   }
@@ -198,9 +209,9 @@ export function TvScreen() {
         )}
         </PauseContext.Provider>
         {room.paused && <div className="pause-banner" role="status">{t(lang, 'paused')}</div>}
-        <div className="tv-actions">
+        <div className={`tv-actions${gameFinished ? ' tv-actions-finished' : ''}`}>
           <button type="button" className="btn back-to-lobby" onClick={() => socket.emit('tv:back-to-lobby')}>
-            {t(lang, 'backToLobby')}
+            {t(lang, gameFinished ? 'returnToLobby' : 'backToLobby')}
           </button>
           <RoomThemeButton room={room} connected={connected} />
         </div>
@@ -289,7 +300,7 @@ export function TvScreen() {
               {([0, 2, 3, 4] as TowerTeamCount[]).map((count) => (
                 <button key={count} type="button" className={`btn ${room.towerSetup.teamCount === count ? 'primary' : ''}`}
                   aria-pressed={room.towerSetup.teamCount === count}
-                  onClick={() => socket.emit('tv:set-tower-mode', count, (result) => setSetupError(result.ok ? null : result.error))}>
+                  onClick={() => socket.emit('tv:set-tower-mode', count, (result) => setSetupError(result.ok ? null : localizeServerError(lang, result.error)))}>
                   {count === 0 ? t(lang, 'tbFree') : t(lang, 'tbTeams', { count })}
                 </button>
               ))}

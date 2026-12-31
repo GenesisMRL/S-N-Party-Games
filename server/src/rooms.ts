@@ -25,6 +25,9 @@ export interface Room {
   remoteToken: string;
   paused: boolean;
   players: Map<string, Player>;
+  playerSockets: Map<string, string>;
+  socketPlayers: Map<string, string>;
+  playerResumeTokens: Map<string, string>;
   phase: RoomState['phase'];
   language: Language;
   theme: RoomState['theme'];
@@ -55,6 +58,9 @@ export class RoomStore {
       remoteToken: randomBytes(32).toString('base64url'),
       paused: false,
       players: new Map(),
+      playerSockets: new Map(),
+      socketPlayers: new Map(),
+      playerResumeTokens: new Map(),
       phase: 'lobby',
       language: 'en',
       theme: 'day',
@@ -87,9 +93,13 @@ export class RoomStore {
 
   findJoinedBy(socketId: string): Room | undefined {
     for (const room of this.rooms.values()) {
-      if (room.players.has(socketId)) return room;
+      if (room.socketPlayers.has(socketId)) return room;
     }
     return undefined;
+  }
+
+  playerIdForSocket(room: Room, socketId: string): string | undefined {
+    return room.socketPlayers.get(socketId);
   }
 
   delete(code: string): void {

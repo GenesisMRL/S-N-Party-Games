@@ -6,9 +6,9 @@
 .gr-driver { position: relative; min-width: 0; overflow: hidden; background: #3a2a25; border: 1px solid var(--border); border-radius: 9px; }
 .gr-driver canvas { display: block; width: 100%; height: auto; }
 .gr-driver-top, .gr-driver-bottom { position: absolute; left: .4rem; right: .4rem; display: flex; justify-content: space-between; gap: .3rem; color: #fff5dd; font-size: clamp(.55rem, 1.15vw, .95rem); font-weight: 700; text-shadow: 0 2px 3px #000; pointer-events: none; }
-.gr-driver-top { top: .3rem; white-space: nowrap; background: #142630d9; padding: .25rem .4rem; border-radius: 5px; }
+.gr-driver-top { top: .3rem; flex-wrap: wrap; white-space: nowrap; background: #142630ed; padding: .25rem .4rem; border-radius: 5px; }
 .gr-driver-bottom { bottom: .3rem; }
-.gr-driver-top strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #ffca83; }
+.gr-driver-top strong { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #ffca83; }
 .gr-countdown { position: absolute; inset: 0; display: grid; place-items: center; color: #fff1bd; font-size: clamp(4rem, 12vw, 10rem); font-weight: 900; text-shadow: 0 5px 0 #9c3d21, 0 8px 20px #000; pointer-events: none; }
 .gr-results { max-width: 40rem; min-height: 50vh; margin: auto; padding: 2rem; }
 .gr-results h1 { color: var(--accent); text-transform: uppercase; }
@@ -26,7 +26,7 @@
 .gr-phone-actions button { min-width: 6rem; }
 .gr-phone-actions button:disabled { opacity: .4; }
 .gr-phone-actions button:last-child { color: #fff; background: var(--action); }
-.gr-phone-hint { margin: .6rem 0; color: var(--muted); font-size: .75rem; text-align: center; }
+.gr-phone-hint { margin: .6rem 0; color: var(--text); font-size: .85rem; line-height: 1.4; text-align: center; }
 .gr-driving { display: flex; flex: 1; align-items: end; justify-content: space-between; gap: 1rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
 .gr-steering { display: grid; width: 46%; gap: .6rem; }
 .gr-pedals { display: grid; width: 48%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }

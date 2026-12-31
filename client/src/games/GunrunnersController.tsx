@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
-  t, type GunrunnersInput, type GunrunnersItem, type GunrunnersView, type Language, type TranslationKey,
+  localizeServerError, t, type GunrunnersInput, type GunrunnersItem, type GunrunnersView, type Language, type TranslationKey,
 } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
 import { Thumbstick } from './Thumbstick';
@@ -93,7 +93,7 @@ export function GunrunnersController({ playerId, view, language: lang }: {
   function act(action: 'item' | 'recover') {
     setError(null);
     socket.emit('player:gunrunners-action', action, (result) => {
-      if (!result.ok) setError(result.error);
+      if (!result.ok) setError(localizeServerError(lang, result.error));
     });
   }
 

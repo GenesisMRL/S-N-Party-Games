@@ -139,7 +139,7 @@ export function TowerBlastersTv({ view, players, language: lang, theme }: { view
         ctx.fillStyle = '#ffe27b'; ctx.beginPath(); ctx.moveTo(player.x, player.y - 20);
         ctx.lineTo(player.x - 6, player.y - 30); ctx.lineTo(player.x + 6, player.y - 30); ctx.fill();
       }
-      ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3;
+      ctx.font = `bold ${15 / camera.scale}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3 / camera.scale;
       ctx.strokeStyle = '#17202a'; ctx.fillStyle = '#fff';
       const label = `${player.name} ${player.health}`;
       ctx.strokeText(label, player.x, player.y - 34); ctx.fillText(label, player.x, player.y - 34);

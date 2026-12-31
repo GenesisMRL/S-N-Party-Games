@@ -12,6 +12,7 @@ import {
 } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
 import { useCountdown } from './useCountdown';
+import { TriviaClock } from './TriviaRoyaleTv';
 import { roleName } from './paranormal-labels';
 import './paranormal.css';
 
@@ -23,7 +24,6 @@ interface Props {
 
 export function ParanormalTv({ view, players, language: lang }: Props) {
   const remaining = useCountdown(view.endsInMs);
-  const seconds = remaining === null ? null : Math.ceil(remaining / 1000);
   const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? t(lang, 'someone');
   const namesOf = (ids: string[]) => ids.map(nameOf).join(', ');
   const isNight = view.stage.startsWith('night');
@@ -37,7 +37,7 @@ export function ParanormalTv({ view, players, language: lang }: Props) {
     <div className="pv">
       <div className={`pv-bar${isNight ? ' pv-night' : ''}`}>
         <span>{headline(view, lang)}</span>
-        {seconds !== null && <span className="timer">{seconds}</span>}
+        <TriviaClock remaining={remaining} lang={lang} />
       </div>
 
       {view.stage === 'finished' && (
@@ -152,7 +152,7 @@ function Announcement({ announcement, view, nameOf, lang }: AnnouncementProps) {
     lines.push(deaths.length ? t(lang, 'pvDied', { names: deaths.map(nameOf).join(', ') }) : t(lang, 'pvDawnNone'));
   }
   if (announcement.kind === 'vote' && deaths.length > 0) {
-    lines.push(t(lang, 'pvEliminated', { names: deaths.map(nameOf).join(', ') }));
+    lines.push(t(lang, deaths.length === 1 ? 'pvEliminated' : 'pvEliminatedPlural', { names: deaths.map(nameOf).join(', ') }));
   }
   if (announcement.kind === 'hunter' && deaths.length > 0) {
     lines.push(t(lang, 'pvHunterShot', { names: deaths.map(nameOf).join(', ') }));

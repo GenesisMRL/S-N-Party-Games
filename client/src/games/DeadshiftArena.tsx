@@ -6,10 +6,12 @@ import { characterLook } from './Character';
 const COLORS = ['#62d1e8', '#f4b65d', '#a8dd79', '#ed7e95', '#bd99ec', '#e9da75', '#75dbc1', '#f29267'];
 
 export function fitArenaCamera(camera: THREE.OrthographicCamera, positions: { x: number; y: number }[], spawn: { x: number; y: number }, aspect: number): void {
-  const xs = positions.map((p) => p.x), zs = positions.map((p) => p.y);
-  const minX = Math.min(...xs, spawn.x), maxX = Math.max(...xs, spawn.x);
-  const minZ = Math.min(...zs, spawn.y), maxZ = Math.max(...zs, spawn.y);
-  const halfHeight = Math.max(400, (maxZ - minZ + 500) / 2, (maxX - minX + 500) / (2 * aspect));
+  const visible = positions.length ? positions : [spawn];
+  const xs = visible.map((p) => p.x), zs = visible.map((p) => p.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minZ = Math.min(...zs), maxZ = Math.max(...zs);
+  const margin = 220;
+  const halfHeight = Math.max(260, (maxZ - minZ + margin * 2) / 2, (maxX - minX + margin * 2) / (2 * aspect));
   camera.left = -halfHeight * aspect; camera.right = halfHeight * aspect;
   camera.top = halfHeight; camera.bottom = -halfHeight;
   const x = (minX + maxX) / 2, z = (minZ + maxZ) / 2;
@@ -238,16 +240,16 @@ class Arena {
       if (!label || label.text !== text) {
         if (label) { label.sprite.material.dispose(); label.texture.dispose(); }
         const canvas = document.createElement('canvas');
-        canvas.width = 512; canvas.height = 64;
+        canvas.width = 512; canvas.height = 80;
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center';
-          ctx.lineWidth = 5; ctx.strokeStyle = '#101514'; ctx.fillStyle = '#ffffff';
-          ctx.strokeText(text, 256, 42); ctx.fillText(text, 256, 42);
+          ctx.font = 'bold 36px sans-serif'; ctx.textAlign = 'center';
+          ctx.lineWidth = 6; ctx.strokeStyle = '#101514'; ctx.fillStyle = '#ffffff';
+          ctx.strokeText(text, 256, 53); ctx.fillText(text, 256, 53);
         }
         const texture = new THREE.CanvasTexture(canvas);
         const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false }));
-        sprite.scale.set(150, 19, 1);
+        sprite.scale.set(150, 23, 1);
         label = { sprite, text, texture };
         this.labels.set(player.id, label);
       }

@@ -1,6 +1,7 @@
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server, type Socket } from 'socket.io';
@@ -9,6 +10,7 @@ import {
   ROOM_THEMES,
   DEADSHIFT_TEAM_NAME_LENGTH,
   MAX_NAME_LENGTH,
+  t,
   PARANORMAL_SPECIALS,
   SOCKET_IO_PATH,
   paranormalSetupError,
@@ -79,14 +81,21 @@ function broadcastState(room: Room): void {
 function broadcastGames(room: Room): void {
   broadcastState(room);
   for (const playerId of room.players.keys()) {
+    const socketId = room.playerSockets.get(playerId);
+    if (!socketId) continue;
     const paranormal = room.paranormal?.privateView(playerId);
-    if (paranormal) io.to(playerId).emit('paranormal:private', paranormal);
+    if (paranormal) io.to(socketId).emit('paranormal:private', paranormal);
     const doodle = room.doodle?.privateView(playerId);
-    if (doodle) io.to(playerId).emit('doodle:private', doodle);
+    if (doodle) io.to(socketId).emit('doodle:private', doodle);
   }
 }
 
 function closeRoom(room: Room, reason: string): void {
+  for (const socketId of room.socketPlayers.keys()) {
+    const pending = pendingDisconnects.get(socketId);
+    if (pending) clearTimeout(pending);
+    pendingDisconnects.delete(socketId);
+  }
   room.trivia?.dispose();
   room.paranormal?.dispose();
   room.doodle?.dispose();
@@ -117,9 +126,10 @@ io.on('connection', (socket: AppSocket) => {
     const room = rooms.findHostedBy(socket.id) ?? rooms.findJoinedBy(socket.id) ?? controlledRoom();
     if (room) {
       socket.emit('room:state', toRoomState(room));
-      const paranormal = room.paranormal?.privateView(socket.id);
+      const playerId = rooms.playerIdForSocket(room, socket.id);
+      const paranormal = playerId ? room.paranormal?.privateView(playerId) : null;
       if (paranormal) socket.emit('paranormal:private', paranormal);
-      const doodle = room.doodle?.privateView(socket.id);
+      const doodle = playerId ? room.doodle?.privateView(playerId) : null;
       if (doodle) socket.emit('doodle:private', doodle);
     } else {
       for (const id of socket.rooms) if (id !== socket.id) void socket.leave(id);
@@ -300,7 +310,9 @@ io.on('connection', (socket: AppSocket) => {
   socket.on('player:paranormal', (action, ack) => {
     const room = rooms.findJoinedBy(socket.id);
     if (!room?.paranormal) return ack({ ok: false, error: 'No Paranormal Village game is running.' });
-    const error = room.paranormal.act(socket.id, action);
+    const playerId = rooms.playerIdForSocket(room, socket.id);
+    if (!playerId) return ack({ ok: false, error: 'Player session not found.' });
+    const error = room.paranormal.act(playerId, action);
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
@@ -308,35 +320,45 @@ io.on('connection', (socket: AppSocket) => {
   socket.on('player:answer', ({ choice }, ack) => {
     const room = rooms.findJoinedBy(socket.id);
     if (!room?.trivia) return ack({ ok: false, error: 'No question is active right now.' });
-    const error = room.trivia.answer(socket.id, choice);
+    const playerId = rooms.playerIdForSocket(room, socket.id);
+    if (!playerId) return ack({ ok: false, error: 'Player session not found.' });
+    const error = room.trivia.answer(playerId, choice);
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
   socket.on('player:vote', ({ index }, ack) => {
     const room = rooms.findJoinedBy(socket.id);
     if (!room?.trivia) return ack({ ok: false, error: 'Nothing to vote on right now.' });
-    const error = room.trivia.vote(socket.id, index);
+    const playerId = rooms.playerIdForSocket(room, socket.id);
+    if (!playerId) return ack({ ok: false, error: 'Player session not found.' });
+    const error = room.trivia.vote(playerId, index);
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
   socket.on('player:bet', ({ amount }, ack) => {
     const room = rooms.findJoinedBy(socket.id);
     if (!room?.trivia) return ack({ ok: false, error: 'Betting is closed right now.' });
-    const error = room.trivia.bet(socket.id, amount);
+    const playerId = rooms.playerIdForSocket(room, socket.id);
+    if (!playerId) return ack({ ok: false, error: 'Player session not found.' });
+    const error = room.trivia.bet(playerId, amount);
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
   socket.on('player:target', ({ playerId }, ack) => {
     const room = rooms.findJoinedBy(socket.id);
     if (!room?.trivia) return ack({ ok: false, error: 'No tower can be targeted right now.' });
-    const error = room.trivia.target(socket.id, playerId);
+    const actorId = rooms.playerIdForSocket(room, socket.id);
+    if (!actorId) return ack({ ok: false, error: 'Player session not found.' });
+    const error = room.trivia.target(actorId, playerId);
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
   socket.on('player:doodle', (action, ack) => {
     const room = rooms.findJoinedBy(socket.id);
     if (!room?.doodle) return ack({ ok: false, error: 'No Doodle Duel game is running.' });
-    const error = room.doodle.act(socket.id, action);
+    const playerId = rooms.playerIdForSocket(room, socket.id);
+    if (!playerId) return ack({ ok: false, error: 'Player session not found.' });
+    const error = room.doodle.act(playerId, action);
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
@@ -352,24 +374,32 @@ io.on('connection', (socket: AppSocket) => {
   });
 
   socket.on('player:deadshift-input', (input) => {
-    rooms.findJoinedBy(socket.id)?.deadshift?.setInput(socket.id, input);
+    const room = rooms.findJoinedBy(socket.id);
+    const playerId = room && rooms.playerIdForSocket(room, socket.id);
+    if (playerId) room.deadshift?.setInput(playerId, input);
   });
 
   socket.on('player:deadshift', (action, ack) => {
     const room = rooms.findJoinedBy(socket.id);
     if (!room?.deadshift) return ack({ ok: false, error: 'No DeadShift game is running.' });
-    const error = room.deadshift.act(socket.id, action);
+    const playerId = rooms.playerIdForSocket(room, socket.id);
+    if (!playerId) return ack({ ok: false, error: 'Player session not found.' });
+    const error = room.deadshift.act(playerId, action);
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
   socket.on('player:gunrunners-input', (input) => {
-    rooms.findJoinedBy(socket.id)?.gunrunners?.setInput(socket.id, input);
+    const room = rooms.findJoinedBy(socket.id);
+    const playerId = room && rooms.playerIdForSocket(room, socket.id);
+    if (playerId) room.gunrunners?.setInput(playerId, input);
   });
 
   socket.on('player:gunrunners-action', (action, ack) => {
     const room = rooms.findJoinedBy(socket.id);
     if (!room?.gunrunners) return ack({ ok: false, error: 'No Gunrunners race is running.' });
-    const error = room.gunrunners.act(socket.id, action);
+    const playerId = rooms.playerIdForSocket(room, socket.id);
+    if (!playerId) return ack({ ok: false, error: 'Player session not found.' });
+    const error = room.gunrunners.act(playerId, action);
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
@@ -388,62 +418,110 @@ io.on('connection', (socket: AppSocket) => {
   socket.on('player:tower-team', (team, ack) => {
     const room = rooms.findJoinedBy(socket.id);
     if (!room || room.phase !== 'lobby' || room.selectedGameId !== 'tower-blasters') return ack({ ok: false, error: 'Team selection is unavailable.' });
+    const playerId = rooms.playerIdForSocket(room, socket.id);
+    if (!playerId) return ack({ ok: false, error: 'Player session not found.' });
     if (!Number.isInteger(team) || team < 0 || team >= room.towerSetup.teamCount) return ack({ ok: false, error: 'Invalid team.' });
-    room.towerSetup.teams[socket.id] = team;
+    room.towerSetup.teams[playerId] = team;
     broadcastState(room);
     ack({ ok: true, data: null });
   });
 
   socket.on('player:tower-input', (input) => {
-    rooms.findJoinedBy(socket.id)?.tower?.setInput(socket.id, input);
+    const room = rooms.findJoinedBy(socket.id);
+    const playerId = room && rooms.playerIdForSocket(room, socket.id);
+    if (playerId) room.tower?.setInput(playerId, input);
   });
 
   socket.on('player:tower-fire', (input, ack) => {
     const room = rooms.findJoinedBy(socket.id);
     if (!room?.tower) return ack({ ok: false, error: 'No Tower Blasters game is running.' });
-    const error = room.tower.fire(socket.id, input);
+    const playerId = rooms.playerIdForSocket(room, socket.id);
+    if (!playerId) return ack({ ok: false, error: 'Player session not found.' });
+    const error = room.tower.fire(playerId, input);
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
   socket.on('player:tower-jump', (ack) => {
     const room = rooms.findJoinedBy(socket.id);
     if (!room?.tower) return ack({ ok: false, error: 'No Tower Blasters game is running.' });
-    const error = room.tower.jump(socket.id);
+    const playerId = rooms.playerIdForSocket(room, socket.id);
+    if (!playerId) return ack({ ok: false, error: 'Player session not found.' });
+    const error = room.tower.jump(playerId);
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
   socket.on('player:tower-buy', (item, ack) => {
     const room = rooms.findJoinedBy(socket.id);
     if (!room?.tower) return ack({ ok: false, error: 'No Tower Blasters game is running.' });
-    const error = room.tower.buy(socket.id, item);
+    const playerId = rooms.playerIdForSocket(room, socket.id);
+    if (!playerId) return ack({ ok: false, error: 'Player session not found.' });
+    const error = room.tower.buy(playerId, item);
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
   socket.on('player:reaction', (payload, ack) => {
     const room = rooms.findJoinedBy(socket.id);
     if (!room?.reactionRace) return ack({ ok: false, error: 'No Reaction Race is running.' });
+    const playerId = rooms.playerIdForSocket(room, socket.id);
+    if (!playerId) return ack({ ok: false, error: 'Player session not found.' });
     if (!payload || !Number.isInteger(payload.round)) {
       return ack({ ok: false, error: 'Invalid reaction.' });
     }
-    const error = room.reactionRace.press(socket.id, payload.round);
+    const error = room.reactionRace.press(playerId, payload.round);
     ack(error ? { ok: false, error } : { ok: true, data: null });
   });
 
-  socket.on('player:join', ({ roomCode, name }, ack) => {
+  socket.on('player:preview-room', (roomCode, ack) => {
+    const room = rooms.get(roomCode);
+    if (!room) return ack({ ok: false, error: t('en', 'joinRoomNotFound') });
+    ack({
+      ok: true,
+      data: {
+        code: room.code,
+        phase: room.phase,
+        language: room.language,
+        theme: room.theme,
+        selectedGameId: room.selectedGameId,
+      },
+    });
+  });
+
+  socket.on('player:join', ({ roomCode, name, resumeToken }, ack) => {
     if (remoteRooms.has(socket.id) || rooms.findHostedBy(socket.id)) return ack({ ok: false, error: 'This connection is already controlling the TV.' });
     const room = rooms.get(roomCode);
-    if (!room) return ack({ ok: false, error: 'Room not found. Check the code on the TV.' });
-    if (room.phase !== 'lobby') return ack({ ok: false, error: 'A game is already in progress.' });
-
-    const trimmed = name.trim();
+    if (!room) return ack({ ok: false, error: t('en', 'joinRoomNotFound') });
+    const resumedPlayerId = [...room.playerResumeTokens].find(([, token]) => token === resumeToken)?.[0];
+    if (room.phase !== 'lobby' && !resumedPlayerId) return ack({ ok: false, error: t(room.language, 'gameAlreadyRunning') });
+    const resumedPlayer = resumedPlayerId ? room.players.get(resumedPlayerId) : undefined;
+    const trimmed = (typeof name === 'string' ? name.trim() : '') || resumedPlayer?.name || '';
     if (trimmed.length === 0 || trimmed.length > MAX_NAME_LENGTH) {
-      return ack({ ok: false, error: `Name must be 1-${MAX_NAME_LENGTH} characters.` });
+      return ack({ ok: false, error: t(room.language, 'invalidPlayerName', { max: MAX_NAME_LENGTH }) });
+    }
+    if (resumedPlayerId) {
+      const previousSocketId = room.playerSockets.get(resumedPlayerId);
+      const previousSocket = previousSocketId ? io.sockets.sockets.get(previousSocketId) : undefined;
+      if (previousSocket?.connected && previousSocketId !== socket.id) {
+        return ack({ ok: false, error: t(room.language, 'playerAlreadyConnected') });
+      }
+      if (previousSocketId) {
+        const pending = pendingDisconnects.get(previousSocketId);
+        if (pending) clearTimeout(pending);
+        pendingDisconnects.delete(previousSocketId);
+        room.socketPlayers.delete(previousSocketId);
+      }
+    } else if ([...room.players.values()].some((player) => player.name.toLowerCase() === trimmed.toLowerCase())) {
+      return ack({ ok: false, error: t(room.language, 'nameInUse') });
     }
 
-    const character = room.players.get(socket.id)?.character ?? Math.floor(Math.random() * 0x1000000);
-    room.players.set(socket.id, { id: socket.id, name: trimmed, character });
+    const playerId = resumedPlayerId ?? randomUUID();
+    const character = resumedPlayer?.character ?? Math.floor(Math.random() * 0x1000000);
+    const token = room.playerResumeTokens.get(playerId) ?? randomBytes(32).toString('base64url');
+    room.players.set(playerId, { id: playerId, name: trimmed, character });
+    room.playerSockets.set(playerId, socket.id);
+    room.socketPlayers.set(socket.id, playerId);
+    room.playerResumeTokens.set(playerId, token);
     socket.join(room.code);
-    ack({ ok: true, data: { playerId: socket.id, state: toRoomState(room) } });
+    ack({ ok: true, data: { playerId, resumeToken: token, state: toRoomState(room) } });
     broadcastState(room);
   });
 
@@ -455,20 +533,26 @@ io.on('connection', (socket: AppSocket) => {
       if (hosted) return closeRoom(hosted, 'The TV screen disconnected.');
 
       const joined = rooms.findJoinedBy(socket.id);
-      if (joined) {
-        joined.players.delete(socket.id);
-        joined.trivia?.removePlayer(socket.id);
-        joined.paranormal?.removePlayer(socket.id);
-        joined.doodle?.removePlayer(socket.id);
-        joined.deadshift?.removePlayer(socket.id);
-        joined.gunrunners?.removePlayer(socket.id);
-        joined.tower?.removePlayer(socket.id);
-        joined.reactionRace?.removePlayer(socket.id);
-        delete joined.towerSetup.teams[socket.id];
+      const playerId = joined && rooms.playerIdForSocket(joined, socket.id);
+      if (joined && playerId && joined.playerSockets.get(playerId) === socket.id) {
+        joined.players.delete(playerId);
+        joined.playerSockets.delete(playerId);
+        joined.socketPlayers.delete(socket.id);
+        joined.playerResumeTokens.delete(playerId);
+        joined.trivia?.removePlayer(playerId);
+        joined.paranormal?.removePlayer(playerId);
+        joined.doodle?.removePlayer(playerId);
+        joined.deadshift?.removePlayer(playerId);
+        joined.gunrunners?.removePlayer(playerId);
+        joined.tower?.removePlayer(playerId);
+        joined.reactionRace?.removePlayer(playerId);
+        delete joined.towerSetup.teams[playerId];
         broadcastState(joined);
       }
     };
-    if (recoverableReasons.has(reason) && (rooms.findHostedBy(socket.id) || rooms.findJoinedBy(socket.id) || remoteRooms.has(socket.id))) {
+    const isJoinedPlayer = rooms.findJoinedBy(socket.id);
+    const isRecoverableController = recoverableReasons.has(reason) && (rooms.findHostedBy(socket.id) || remoteRooms.has(socket.id));
+    if (isJoinedPlayer || isRecoverableController) {
       pendingDisconnects.set(socket.id, setTimeout(remove, RECOVERY_MS));
     } else {
       remove();

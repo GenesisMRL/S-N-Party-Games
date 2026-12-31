@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  DEADSHIFT_COSTS, DEADSHIFT_MAX_UPGRADE, DEADSHIFT_WEAPONS, t,
+  DEADSHIFT_COSTS, DEADSHIFT_MAX_UPGRADE, DEADSHIFT_WEAPONS, localizeServerError, t,
   type DeadshiftAction, type DeadshiftInput, type DeadshiftUpgrade, type DeadshiftView,
   type DeadshiftWeapon, type Language, type TranslationKey,
 } from '@sn-party-games/shared';
@@ -13,6 +13,9 @@ const weaponNames: Record<DeadshiftWeapon, TranslationKey> = {
 };
 const upgradeNames: Record<DeadshiftUpgrade, TranslationKey> = {
   damage: 'dsDamage', fireRate: 'dsFireRate', reload: 'dsReload', magazine: 'dsMagazine',
+};
+const sectionNames: Record<string, TranslationKey> = {
+  yard: 'dsMapYard', depot: 'dsMapDepot', clinic: 'dsMapClinic', streets: 'dsMapStreets', docks: 'dsMapDocks',
 };
 
 export function DeadshiftController({ playerId, view, language: lang }: { playerId: string; view: DeadshiftView; language: Language }) {
@@ -41,7 +44,7 @@ export function DeadshiftController({ playerId, view, language: lang }: { player
   function run(action: DeadshiftAction) {
     setError(null);
     socket.emit('player:deadshift', action, (result) => {
-      if (!result.ok) setError(result.error);
+      if (!result.ok) setError(localizeServerError(lang, result.error));
     });
   }
   if (!player) return null;
@@ -89,7 +92,7 @@ export function DeadshiftController({ playerId, view, language: lang }: { player
           })}
           <h3>{t(lang, 'dsSections')}</h3>
           {view.map.sections.filter((section) => !view.openSections.includes(section.id) && section.neighbors.some((id) => view.openSections.includes(id))).map((section) => (
-            <button key={section.id} disabled={disabled} onClick={() => run({ type: 'open', sectionId: section.id })}>{section.name} · ${section.cost}</button>
+            <button key={section.id} disabled={disabled} onClick={() => run({ type: 'open', sectionId: section.id })}>{t(lang, sectionNames[section.id] ?? 'dsMapYard')} · ${section.cost}</button>
           ))}
         </div>
       ) : !disabled && (

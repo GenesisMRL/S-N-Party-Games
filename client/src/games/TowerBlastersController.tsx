@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  TOWER_COSTS, TOWER_TURN_MS, t, type Language, type TowerInput, type TowerShopItem, type TowerView, type TowerWeapon, type TranslationKey,
+  TOWER_COSTS, TOWER_TURN_MS, localizeServerError, t, type Language, type TowerInput, type TowerShopItem, type TowerView, type TowerWeapon, type TranslationKey,
 } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
 import { Thumbstick } from './Thumbstick';
@@ -52,21 +52,21 @@ export function TowerBlastersController({ playerId, view, language: lang }: {
   function buy(item: TowerShopItem) {
     setError(null);
     socket.emit('player:tower-buy', item, (result) => {
-      if (!result.ok) setError(result.error);
+      if (!result.ok) setError(localizeServerError(lang, result.error));
     });
   }
 
   function fire() {
     setError(null);
     socket.emit('player:tower-fire', input.current, (result) => {
-      if (!result.ok) setError(result.error);
+      if (!result.ok) setError(localizeServerError(lang, result.error));
     });
   }
 
   function jump() {
     setError(null);
     socket.emit('player:tower-jump', (result) => {
-      if (!result.ok) setError(result.error);
+      if (!result.ok) setError(localizeServerError(lang, result.error));
     });
   }
 

@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   DEADSHIFT_TEAM_NAME_LENGTH, GAMES, LANGUAGES, LANGUAGE_LABELS, TOWER_TEAM_COLORS,
-  paranormalSetupError, towerSetupValid, t,
+  localizeServerError, paranormalSetupError, towerSetupValid, t,
   type Language, type Result, type RoomState, type TowerTeamCount,
 } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
@@ -16,17 +16,19 @@ export function TvRemote() {
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(socket.connected);
   const [teamName, setTeamName] = useState('');
+  const languageRef = useRef<Language>(room?.language ?? 'en');
+  languageRef.current = room?.language ?? 'en';
   useRoomTheme(room?.theme);
 
   useEffect(() => {
     const token = window.location.hash.slice(1);
     const onState = (state: RoomState) => setRoom(state);
-    const onClosed = (reason: string) => { setRoom(null); setError(reason); };
+    const onClosed = (reason: string) => { setRoom(null); setError(localizeServerError(languageRef.current, reason)); };
     const onConnect = () => {
       setConnected(true);
       socket.emit('remote:join', { code, token }, (result) => {
         if (result.ok) { setRoom(result.data); setError(null); }
-        else { setRoom(null); setError(result.error); }
+        else { setRoom(null); setError(localizeServerError(lang, result.error)); }
       });
     };
     const onDisconnect = () => setConnected(false);
@@ -47,10 +49,18 @@ export function TvRemote() {
 
   useEffect(() => { setTeamName(room?.deadshiftTeam ?? ''); }, [room?.deadshiftTeam]);
   const lang = room?.language ?? 'en';
-  const done = (result: Result<null>) => setError(result.ok ? null : result.error);
+  const done = (result: Result<null>) => setError(result.ok ? null : localizeServerError(lang, result.error));
   if (!room) return <main className="controller center"><h1>{error ?? t(lang, 'remoteConnecting')}</h1><Link to="/">{t(lang, 'backHome')}</Link></main>;
 
   const selected = GAMES.find((game) => game.id === room.selectedGameId);
+  const gameFinished =
+    room.game?.stage === 'finished' ||
+    room.paranormal?.stage === 'finished' ||
+    room.doodle?.stage === 'finished' ||
+    room.deadshift?.stage === 'finished' ||
+    room.gunrunners?.stage === 'finished' ||
+    room.tower?.stage === 'finished' ||
+    room.reactionRace?.stage === 'finished';
   const towerReady = towerSetupValid(room.towerSetup, room.players.map((player) => player.id));
   const canStart = !!selected && room.players.length >= selected.minPlayers && room.players.length <= selected.maxPlayers
     && (selected.id !== 'paranormal-village' || paranormalSetupError(room.players.length, room.paranormalSpecials) === null)
@@ -72,13 +82,13 @@ export function TvRemote() {
     <RoomThemeButton room={room} connected={connected} />
     {!connected && <p className="error">{t(lang, 'reconnecting')}</p>}
     {error && <p className="error" role="alert">{error}</p>}
-    {room.phase === 'playing' ? <div className="stack">
+    {room.phase === 'playing' ? <div className={`stack${gameFinished ? ' tv-actions-finished' : ''}`}>
       <h2>{room.paused ? t(lang, 'paused') : selected?.name}</h2>
       {room.game?.stage === 'rules' && <TriviaRules key={room.game.act} view={room.game} lang={lang} canContinue={connected && !room.paused} />}
       <button className="btn primary" type="button" disabled={!connected} onClick={() => socket.emit('tv:set-paused', !room.paused, done)}>
         {t(lang, room.paused ? 'resume' : 'pause')}
       </button>
-      <button className="btn" type="button" disabled={!connected} onClick={() => socket.emit('tv:back-to-lobby')}>{t(lang, 'backToLobby')}</button>
+      <button className="btn back-to-lobby" type="button" disabled={!connected} onClick={() => socket.emit('tv:back-to-lobby')}>{t(lang, gameFinished ? 'returnToLobby' : 'backToLobby')}</button>
     </div> : <>
       <div className="language-toggle">
         {LANGUAGES.map((language: Language) => <button key={language} className={`btn ${lang === language ? 'primary' : ''}`} type="button" aria-pressed={lang === language} onClick={() => socket.emit('tv:set-language', language, done)}>{LANGUAGE_LABELS[language]}</button>)}

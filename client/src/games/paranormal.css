@@ -18,6 +18,8 @@
 
 .tv-playing .pv-bar.pv-night {
   background: linear-gradient(105deg, #132737 35%, transparent), url('/games/paranormal.svg') right center / auto 180% no-repeat, #202b42;
+  color: #fff8e8;
+  text-shadow: 0 1px 3px #000;
 }
 
 .pv .timer {

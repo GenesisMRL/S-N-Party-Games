@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
-import { t, type RoomState } from '@sn-party-games/shared';
+import { localizeServerError, t, type RoomState } from '@sn-party-games/shared';
 import { socket } from './socket';
 
 export function useRoomTheme(theme: RoomState['theme'] = 'day') {
@@ -16,7 +16,7 @@ export function RoomThemeButton({ room, connected }: { room: RoomState; connecte
     <button className="btn theme-button" type="button" disabled={!connected} onClick={() => {
       setError(null);
       socket.emit('tv:set-theme', night ? 'day' : 'night', (result) => {
-        if (!result.ok) setError(result.error);
+        if (!result.ok) setError(localizeServerError(room.language, result.error));
       });
     }}>
       <span aria-hidden="true">{night ? '☀' : '☾'}</span> {t(room.language, night ? 'switchToDay' : 'switchToNight')}

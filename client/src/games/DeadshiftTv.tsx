@@ -3,6 +3,16 @@ import { DeadshiftArena } from './DeadshiftArena';
 import { Character, characterLook } from './Character';
 import './deadshift.css';
 
+function localizeMapName(name: string, lang: Language): string {
+  const key = name === 'Quarantine District' ? 'dsMapQuarantine'
+    : name === 'Yard' ? 'dsMapYard'
+      : name === 'Depot' ? 'dsMapDepot'
+        : name === 'Clinic' ? 'dsMapClinic'
+          : name === 'Streets' ? 'dsMapStreets'
+            : name === 'Docks' ? 'dsMapDocks' : null;
+  return key ? t(lang, key) : name;
+}
+
 export function DeadshiftTv({ view, players, language: lang, theme }: { view: DeadshiftView; players: Player[]; language: Language; theme: RoomTheme }) {
   return (
     <div className="ds-tv">
@@ -28,7 +38,7 @@ export function DeadshiftTv({ view, players, language: lang, theme }: { view: De
           {view.leaderboardError && <p className="error">{view.leaderboardError}</p>}
           {!view.leaderboard.length && <p>{t(lang, 'dsNoScores')}</p>}
           <ol>{view.leaderboard.slice(0, 10).map((entry, index) => (
-            <li key={index}><b>{entry.team}</b> · {entry.map} · {t(lang, 'dsSurvived', { rounds: entry.rounds })} · {t(lang, 'dsKilled', { kills: entry.kills })}</li>
+            <li key={index}><b>{entry.team}</b> · {localizeMapName(entry.map, lang)} · {t(lang, 'dsSurvived', { rounds: entry.rounds })} · {t(lang, 'dsKilled', { kills: entry.kills })}</li>
           ))}</ol>
         </div>
       )}

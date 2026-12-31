@@ -36,7 +36,7 @@
 .rr-button:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 3px 0 #273a35; }
 .rr-help { color: var(--muted); max-width: 32rem; font-size: .9rem; }
 .rr-banner { padding-block: .4rem; }
-.rr-scene { position: relative; isolation: isolate; overflow: hidden; width: clamp(130px, 30vw, 440px); height: clamp(88px, 16dvh, 156px); border-radius: 12px; border: 1px solid #9aaca7; background: linear-gradient(#1b3847, #355a62); color: #fff1d2; }
+.rr-scene { position: relative; isolation: isolate; overflow: hidden; width: clamp(220px, 42vw, 680px); height: clamp(120px, 22dvh, 220px); border-radius: 12px; border: 1px solid #9aaca7; background: linear-gradient(#1b3847, #355a62); color: #fff1d2; }
 .rr-scene > :not(.rr-scene-road) { position: relative; align-self: start; margin-top: .55rem; }
 .rr-scene-road { position: absolute; inset: 44% -12% -25%; z-index: -1; overflow: hidden; transform: perspective(105px) rotateX(23deg); background: linear-gradient(#364653, #181f29); border-block: 4px solid #eedcaa85; }
 .rr-scene-lines { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #f8deb4a6 0 28px, transparent 28px 57px) left 48% / 100% 3px no-repeat; animation: rr-road-slide .65s linear infinite; }
@@ -73,4 +73,11 @@
   .rr-scene { min-width: 80px; }
   .rr-lights i { width: 10px; height: 10px; }
   .rr-driver { flex-basis: 85px; }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .rr-phone { min-height: 100dvh; padding: .45rem; gap: .35rem; }
+  .rr-button { width: min(36vw, 175px); border-width: 5px; box-shadow: 0 4px 0 #145b41, inset 0 -5px 12px #101e1638; }
+  .rr-phone-status { min-height: 2em; font-size: 1rem; }
+  .rr-help { font-size: .75rem; }
 }

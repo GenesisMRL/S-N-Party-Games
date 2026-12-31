@@ -60,3 +60,76 @@ test('the TV and a player recover their room after temporary transport interrupt
     await new Promise<void>((resolve, reject) => httpServer.close((error) => error ? reject(error) : resolve()));
   }
 });
+
+test('players can resume by token mid-game without changing identity', async () => {
+  httpServer.listen(0, '127.0.0.1');
+  await once(httpServer, 'listening');
+  const address = httpServer.address();
+  if (!address || typeof address === 'string') throw new Error('No test port');
+  const url = `http://127.0.0.1:${address.port}`;
+  const tv = connect(url, { path: SOCKET_IO_PATH });
+  const player = connect(url, { path: SOCKET_IO_PATH, reconnection: false });
+  const second = connect(url, { path: SOCKET_IO_PATH });
+  const duplicate = connect(url, { path: SOCKET_IO_PATH });
+  const resumed = connect(url, { path: SOCKET_IO_PATH });
+  const intruder = connect(url, { path: SOCKET_IO_PATH });
+  try {
+    await Promise.all([
+      once(tv, 'connect'),
+      once(player, 'connect'),
+      once(second, 'connect'),
+      once(duplicate, 'connect'),
+      once(resumed, 'connect'),
+      once(intruder, 'connect'),
+    ]);
+    const created = await tv.emitWithAck('tv:create-room');
+    assert.equal(created.ok, true);
+    if (!created.ok) throw new Error(created.error);
+    const joined = await player.emitWithAck('player:join', { roomCode: created.data.code, name: 'First' });
+    assert.equal(joined.ok, true);
+    if (!joined.ok) throw new Error(joined.error);
+    const firstPlayer = joined.data.state.players.find((member) => member.id === joined.data.playerId);
+    assert.ok(firstPlayer);
+
+    const duplicateName = await duplicate.emitWithAck('player:join', { roomCode: created.data.code, name: 'first' });
+    assert.equal(duplicateName.ok, false);
+
+    const secondJoin = await second.emitWithAck('player:join', { roomCode: created.data.code, name: 'Second' });
+    assert.equal(secondJoin.ok, true);
+    const selected = once(tv, 'room:state');
+    tv.emit('tv:select-game', 'deadshift');
+    await selected;
+    assert.equal((await tv.emitWithAck('tv:set-deadshift-team', 'Test Team')).ok, true);
+    const started = once(tv, 'room:state');
+    tv.emit('tv:start-game');
+    assert.equal((await started)[0].phase, 'playing');
+
+    const disconnected = once(player, 'disconnect');
+    player.io.engine.close();
+    await disconnected;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const denied = await intruder.emitWithAck('player:join', { roomCode: created.data.code, name: 'Late joiner' });
+    assert.equal(denied.ok, false);
+
+    const recovery = await resumed.emitWithAck('player:join', {
+      roomCode: created.data.code,
+      name: '',
+      resumeToken: joined.data.resumeToken,
+    });
+    assert.equal(recovery.ok, true, recovery.ok ? '' : recovery.error);
+    if (!recovery.ok) throw new Error(recovery.error);
+    assert.equal(recovery.data.playerId, joined.data.playerId);
+    const recoveredPlayer = recovery.data.state.players.find((member) => member.id === recovery.data.playerId);
+    assert.equal(recoveredPlayer?.name, firstPlayer.name);
+    assert.equal(recoveredPlayer?.character, firstPlayer.character);
+  } finally {
+    tv.disconnect();
+    player.disconnect();
+    second.disconnect();
+    duplicate.disconnect();
+    resumed.disconnect();
+    intruder.disconnect();
+    await new Promise<void>((resolve, reject) => httpServer.close((error) => error ? reject(error) : resolve()));
+  }
+});

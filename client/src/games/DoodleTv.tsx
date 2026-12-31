@@ -1,5 +1,6 @@
 import { t, type DoodleDuelView, type Language, type Player } from '@sn-party-games/shared';
 import { useCountdown } from './useCountdown';
+import { TriviaClock } from './TriviaRoyaleTv';
 import { DoodleBoard } from './DoodleBoard';
 import { Character } from './Character';
 import './doodle.css';
@@ -12,7 +13,6 @@ interface Props {
 
 export function DoodleTv({ view, players, language: lang }: Props) {
   const remaining = useCountdown(view.endsInMs);
-  const seconds = remaining === null ? null : Math.ceil(remaining / 1000);
   const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? t(lang, 'someone');
   const isFinished = view.stage === 'finished';
 
@@ -31,7 +31,7 @@ export function DoodleTv({ view, players, language: lang }: Props) {
           {title}
           {!isFinished && view.phase === 1 && ` · ${t(lang, 'doodleRound', { round: view.round, total: view.totalRounds })}`}
         </span>
-        {seconds !== null && <span className="timer">{seconds}</span>}
+        <TriviaClock remaining={remaining} lang={lang} />
       </div>
 
       <div className="dd-main">
@@ -121,7 +121,7 @@ function GuessList({ view, nameOf }: { view: DoodleDuelView; nameOf: (id: string
   if (view.guesses.length === 0) return null;
   return (
     <ul className="dd-guesses">
-      {view.guesses.map((guess, i) => (
+      {view.guesses.slice(-5).map((guess, i) => (
         <li key={i} className={guess.correct ? 'ok' : ''}>
           {guess.correct ? `✓ ${nameOf(guess.playerId)}` : `${nameOf(guess.playerId)}: ${guess.text}`}
         </li>

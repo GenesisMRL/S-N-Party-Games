@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { GAMES, MAX_NAME_LENGTH, TOWER_TEAM_COLORS, t, type DoodleAction, type DoodlePrivateView, type ParanormalAction, type ParanormalPrivateView, type Result, type RoomState } from '@sn-party-games/shared';
+import { GAMES, MAX_NAME_LENGTH, TOWER_TEAM_COLORS, localizeServerError, t, type DoodleAction, type DoodlePrivateView, type ParanormalAction, type ParanormalPrivateView, type Result, type RoomPreview, type RoomState } from '@sn-party-games/shared';
 import { socket } from '../lib/socket';
 import { useRoomTheme } from '../lib/roomTheme';
 import { TriviaRoyaleController, type TriviaAction } from '../games/TriviaRoyaleController';
@@ -12,6 +12,7 @@ import { TowerBlastersController } from '../games/TowerBlastersController';
 import { ReactionRaceController } from '../games/ReactionRace';
 
 const NAME_STORAGE_KEY = 'sn-party-games:player-name';
+const RESUME_TOKEN_PREFIX = 'sn-party-games:resume:';
 
 export function Controller() {
   const { code = '' } = useParams();
@@ -20,16 +21,51 @@ export function Controller() {
   const [name, setName] = useState(() => localStorage.getItem(NAME_STORAGE_KEY) ?? '');
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [room, setRoom] = useState<RoomState | null>(null);
+  const [preview, setPreview] = useState<RoomPreview | null>(null);
   const [secret, setSecret] = useState<ParanormalPrivateView | null>(null);
   const [doodleSecret, setDoodleSecret] = useState<DoodlePrivateView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [closedReason, setClosedReason] = useState<string | null>(null);
   const [connected, setConnected] = useState(socket.connected);
-  useRoomTheme(room?.theme);
+  useRoomTheme(room?.theme ?? preview?.theme);
+  const lang = room?.language ?? preview?.language ?? 'en';
+  const languageRef = useRef(lang);
+  languageRef.current = lang;
 
   useEffect(() => {
     let connectedOnce = false;
-    const onState = (state: RoomState) => setRoom(state);
+    const onState = (state: RoomState) => {
+      setRoom(state);
+      setPreview({ code: state.code, phase: state.phase, language: state.language, theme: state.theme, selectedGameId: state.selectedGameId });
+    };
+    const resume = () => {
+      socket.emit('player:preview-room', roomCode, (result) => {
+        if (result.ok) setPreview(result.data);
+        else setError(localizeServerError(languageRef.current, result.error));
+      });
+      const resumeToken = localStorage.getItem(`${RESUME_TOKEN_PREFIX}${roomCode}`);
+      if (!resumeToken) return;
+      socket.emit('player:join', {
+        roomCode,
+        name: localStorage.getItem(NAME_STORAGE_KEY) ?? '',
+        resumeToken,
+      }, (result) => {
+        if (result.ok) {
+          setError(null);
+          setPlayerId(result.data.playerId);
+          setRoom(result.data.state);
+          setPreview({
+            code: result.data.state.code,
+            phase: result.data.state.phase,
+            language: result.data.state.language,
+            theme: result.data.state.theme,
+            selectedGameId: result.data.state.selectedGameId,
+          });
+        } else {
+          setError(localizeServerError(languageRef.current, result.error));
+        }
+      });
+    };
     const onConnect = () => {
       setConnected(true);
       if (connectedOnce && !socket.recovered) {
@@ -37,15 +73,15 @@ export function Controller() {
         setRoom(null);
         setSecret(null);
         setDoodleSecret(null);
-        setError(t('en', 'connectionExpired'));
       }
+      resume();
       connectedOnce = true;
     };
     const onDisconnect = () => setConnected(false);
     const onSecret = (view: ParanormalPrivateView) => setSecret(view);
     const onDoodleSecret = (view: DoodlePrivateView) => setDoodleSecret(view);
     const onClosed = (reason: string) => {
-      setClosedReason(reason);
+      setClosedReason(localizeServerError(languageRef.current, reason));
       setPlayerId(null);
       setRoom(null);
       setSecret(null);
@@ -70,7 +106,7 @@ export function Controller() {
       socket.off('disconnect', onDisconnect);
       socket.disconnect();
     };
-  }, []);
+  }, [roomCode]);
 
   // Secret roles only exist while a Paranormal Village game is running.
   useEffect(() => {
@@ -81,27 +117,36 @@ export function Controller() {
     if (!room?.doodle) setDoodleSecret(null);
   }, [room?.doodle]);
 
-  // Before joining there is no room yet, so the join screen stays in English.
-  const lang = room?.language ?? 'en';
-
   function handleJoin(event: FormEvent) {
     event.preventDefault();
     const trimmed = name.trim();
     setError(null);
-    socket.emit('player:join', { roomCode, name: trimmed }, (result) => {
+    socket.emit('player:join', {
+      roomCode,
+      name: trimmed,
+      resumeToken: localStorage.getItem(`${RESUME_TOKEN_PREFIX}${roomCode}`) ?? undefined,
+    }, (result) => {
       if (result.ok) {
         localStorage.setItem(NAME_STORAGE_KEY, trimmed);
+        localStorage.setItem(`${RESUME_TOKEN_PREFIX}${roomCode}`, result.data.resumeToken);
         setPlayerId(result.data.playerId);
         setRoom(result.data.state);
+        setPreview({
+          code: result.data.state.code,
+          phase: result.data.state.phase,
+          language: result.data.state.language,
+          theme: result.data.state.theme,
+          selectedGameId: result.data.state.selectedGameId,
+        });
       } else {
-        setError(result.error);
+        setError(localizeServerError(lang, result.error));
       }
     });
   }
 
   function handleTriviaAction(action: TriviaAction): Promise<string | null> {
     return new Promise((resolve) => {
-      const done = (result: Result<null>) => resolve(result.ok ? null : result.error);
+      const done = (result: Result<null>) => resolve(result.ok ? null : localizeServerError(lang, result.error));
       switch (action.type) {
         case 'vote':
           socket.emit('player:vote', { index: action.index }, done);
@@ -121,13 +166,13 @@ export function Controller() {
 
   function handleParanormalAction(action: ParanormalAction): Promise<string | null> {
     return new Promise((resolve) => {
-      socket.emit('player:paranormal', action, (result: Result<null>) => resolve(result.ok ? null : result.error));
+      socket.emit('player:paranormal', action, (result: Result<null>) => resolve(result.ok ? null : localizeServerError(lang, result.error)));
     });
   }
 
   function handleDoodleAction(action: DoodleAction): Promise<string | null> {
     return new Promise((resolve) => {
-      socket.emit('player:doodle', action, (result: Result<null>) => resolve(result.ok ? null : result.error));
+      socket.emit('player:doodle', action, (result: Result<null>) => resolve(result.ok ? null : localizeServerError(lang, result.error)));
     });
   }
 
@@ -168,7 +213,13 @@ export function Controller() {
   }
 
   if (room.paused) {
-    return <main className="controller center"><h1>{t(lang, 'paused')}</h1></main>;
+    return <main className="controller controller-paused center" role="status">
+      <section className="controller-paused-card">
+        <p className="eyebrow">{t(lang, 'gameInProgress')}</p>
+        <h1>{t(lang, 'paused')}</h1>
+        <p className="muted">{t(lang, 'pausedHint')}</p>
+      </section>
+    </main>;
   }
 
   if (room.phase === 'playing' && room.deadshift) {
@@ -250,7 +301,7 @@ export function Controller() {
                 <button key={team} type="button" className={`btn ${room.towerSetup.teams[playerId] === team ? 'primary' : ''}`}
                   style={{ borderColor: TOWER_TEAM_COLORS[team] }}
                   aria-pressed={room.towerSetup.teams[playerId] === team}
-                  onClick={() => socket.emit('player:tower-team', team, (result) => setError(result.ok ? null : result.error))}>
+                  onClick={() => socket.emit('player:tower-team', team, (result) => setError(result.ok ? null : localizeServerError(lang, result.error)))}>
                   {t(lang, 'tbTeam', { number: team + 1 })}
                 </button>
               ))}

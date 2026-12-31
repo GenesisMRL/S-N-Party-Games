@@ -177,6 +177,14 @@ export interface RoomState {
   reactionRace: ReactionRaceView | null;
 }
 
+export interface RoomPreview {
+  code: string;
+  phase: RoomState['phase'];
+  language: Language;
+  theme: RoomTheme;
+  selectedGameId: string | null;
+}
+
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
 export interface ClientToServerEvents {
@@ -191,9 +199,10 @@ export interface ClientToServerEvents {
   'tv:trivia-continue': (act: TriviaAct, ack: (result: Result<null>) => void) => void;
   'tv:back-to-lobby': () => void;
   'player:join': (
-    payload: { roomCode: string; name: string },
-    ack: (result: Result<{ playerId: string; state: RoomState }>) => void,
+    payload: { roomCode: string; name: string; resumeToken?: string },
+    ack: (result: Result<{ playerId: string; resumeToken: string; state: RoomState }>) => void,
   ) => void;
+  'player:preview-room': (roomCode: string, ack: (result: Result<RoomPreview>) => void) => void;
   'player:answer': (payload: { choice: number }, ack: (result: Result<null>) => void) => void;
   'player:vote': (payload: { index: number }, ack: (result: Result<null>) => void) => void;
   'player:bet': (payload: { amount: number }, ack: (result: Result<null>) => void) => void;

@@ -37,7 +37,9 @@ export function TriviaRoyaleController({ playerId, players, view, language: lang
   const isEliminated = view.eliminatedIds.includes(playerId);
   const isOut = !isActive || isEliminated;
   const counter =
-    view.totalQuestions === null
+    view.stage === 'theme-vote'
+      ? t(lang, 'themeVoteShort')
+      : view.totalQuestions === null
       ? t(lang, 'questionOpen', { number: view.questionNumber })
       : t(lang, 'questionOf', { number: view.questionNumber, total: view.totalQuestions });
 
